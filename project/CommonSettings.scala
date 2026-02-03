@@ -139,7 +139,10 @@ object CommonSettings {
       "-feature",
       "-deprecation",
       "-Ypatmat-exhaust-depth",
-      "off"
+      "off",
+      "-rewrite",
+      "-source",
+      "3.7-migration"
     ) ++ commonCompilerOpts ++ {
       scala2_13SourceCompilerOpts ++ scala2_13CompilerLinting
     }
