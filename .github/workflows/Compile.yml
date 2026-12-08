@@ -5,6 +5,11 @@ env:
 on:
   pull_request:
 
+# Cancel superseded runs when new commits are pushed to the same PR
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   compile:
     runs-on: ubuntu-latest
@@ -14,8 +19,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
       - name: Setup JDK
         uses: actions/setup-java@v6
         with:
@@ -26,15 +29,5 @@ jobs:
           cache: 'sbt'
       - name: Install sbt
         uses: sbt/setup-sbt@v1
-      - name: Cache
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/.ivy2/cache
-            ~/.sbt
-            ~/.bitcoin-s/binaries
-          key: ${{ runner.os }}-compile-cache-${{ hashFiles('**/*.sbt', 'project/**.scala', 'project/build.properties') }}
-          restore-keys: |
-            ${{ runner.os }}-compile-cache-
       - name: Compile and Check Formatting
-        run: sbt +test:compile scalafmtCheckAll cryptoTestJVM/test coreTestJVM/test appServer/universal:packageBin oracleServer/universal:packageBin cli/universal:packageBin docs/mdoc
+        run: sbt Test/compile scalafmtCheckAll cryptoTestJVM/test coreTestJVM/test appServer/universal:packageBin oracleServer/universal:packageBin cli/universal:packageBin docs/mdoc
