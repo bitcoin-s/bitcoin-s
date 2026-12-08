@@ -2,13 +2,13 @@ package org.bitcoins.node.callback
 
 import org.apache.pekko.Done
 import org.apache.pekko.actor.ActorSystem
-import org.apache.pekko.stream.OverflowStrategy
 import org.apache.pekko.stream.scaladsl.{
   Keep,
   Sink,
   Source,
   SourceQueueWithComplete
 }
+import org.bitcoins.commons.util.BackpressureSourceQueue
 import org.bitcoins.commons.util.BitcoinSLogger
 import org.bitcoins.core.api.CallbackHandler
 import org.bitcoins.core.api.callback.{OnBlockReceived, OnTxReceived}
@@ -25,7 +25,6 @@ import scala.concurrent.{ExecutionContext, Future}
 /** Creates a wrapper around the give node callbacks with a stream */
 case class NodeCallbackStreamManager(
     callbacks: NodeCallbacks,
-    overflowStrategy: OverflowStrategy = OverflowStrategy.backpressure,
     maxBufferSize: Int = 16
 )(implicit system: ActorSystem)
     extends NodeCallbacks
@@ -38,7 +37,7 @@ case class NodeCallbackStreamManager(
       (DoubleSha256DigestBE, GolombFilter)
     ],
     SourceQueueWithComplete[Vector[(DoubleSha256DigestBE, GolombFilter)]]] = {
-    Source.queue(maxBufferSize, overflowStrategy)
+    BackpressureSourceQueue.source(maxBufferSize)
   }
 
   private val filterSink
@@ -53,7 +52,7 @@ case class NodeCallbackStreamManager(
 
   private val txQueueSource
       : Source[Transaction, SourceQueueWithComplete[Transaction]] = {
-    Source.queue(maxBufferSize, overflowStrategy)
+    BackpressureSourceQueue.source(maxBufferSize)
   }
 
   private val txSink: Sink[Transaction, Future[Done]] = {
@@ -70,7 +69,7 @@ case class NodeCallbackStreamManager(
                  BlockHeader
                ],
                SourceQueueWithComplete[Vector[BlockHeader]]] = {
-    Source.queue(maxBufferSize, overflowStrategy)
+    BackpressureSourceQueue.source(maxBufferSize)
   }
 
   private val headerSink: Sink[Vector[BlockHeader], Future[Done]] = {
@@ -84,7 +83,7 @@ case class NodeCallbackStreamManager(
 
   private val blockQueueSource
       : Source[Block, SourceQueueWithComplete[Block]] = {
-    Source.queue(maxBufferSize, overflowStrategy)
+    BackpressureSourceQueue.source(maxBufferSize)
   }
 
   private val blockSink: Sink[Block, Future[Done]] = {
@@ -101,7 +100,7 @@ case class NodeCallbackStreamManager(
                SourceQueueWithComplete[
                  (MerkleBlock, Vector[Transaction])
                ]] = {
-    Source.queue(maxBufferSize, overflowStrategy)
+    BackpressureSourceQueue.source(maxBufferSize)
   }
 
   private val merkleBlockSink

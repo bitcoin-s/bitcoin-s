@@ -1,7 +1,7 @@
 package org.bitcoins.node
 
-import org.apache.pekko.stream.OverflowStrategy
-import org.apache.pekko.stream.scaladsl.{Source, SourceQueue}
+import org.apache.pekko.stream.scaladsl.SourceQueue
+import org.bitcoins.commons.util.BackpressureSourceQueue
 import org.bitcoins.chain.config.ChainAppConfig
 import org.bitcoins.core.api.node.Peer
 import org.bitcoins.node.config.NodeAppConfig
@@ -31,8 +31,8 @@ class PeerStackTest extends NodeUnitTest {
       implicit val chainAppConfig: ChainAppConfig = param.chainConf
       implicit val nodeAppConfig: NodeAppConfig = param.nodeConf
       val stack = PeerStack()
-      val queue: SourceQueue[NodeStreamMessage] = Source
-        .queue[NodeStreamMessage](1, OverflowStrategy.backpressure)
+      val queue: SourceQueue[NodeStreamMessage] = BackpressureSourceQueue
+        .source[NodeStreamMessage](1)
         .preMaterialize()
         ._1
       val peer0 =

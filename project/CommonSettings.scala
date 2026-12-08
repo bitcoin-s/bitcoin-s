@@ -453,7 +453,10 @@ object CommonSettings {
       "io.grpc.netty.shaded.io.netty.util" -> "com.oracle.svm.core.annotate",
       "io.grpc.netty.shaded.io.netty.util.internal.svm" -> "com.oracle.svm.core.annotate",
       "io.netty.util" -> "com.oracle.svm.core.annotate",
-      "io.netty.util.internal.svm" -> "com.oracle.svm.core.annotate"
+      "io.netty.util.internal.svm" -> "com.oracle.svm.core.annotate",
+      // newer shaded grpc netty references an optional certificate testing
+      // package that is not shipped in the shaded jar
+      "io.grpc.netty.shaded.io.netty.handler.ssl.util" -> "io.grpc.netty.shaded.io.netty.pkitesting"
     )
   }
 
@@ -504,7 +507,11 @@ object CommonSettings {
 
   lazy val cliJlinkIgnore = {
     val cliIgnore = Vector(
-      "scala.meta.internal.svm_subs" -> "com.oracle.svm.core.annotate"
+      "scala.meta.internal.svm_subs" -> "com.oracle.svm.core.annotate",
+      // pekko 2.0 streams reference optional zstd compression and jspecify
+      // nullability annotations that are not on the cli classpath
+      "org.apache.pekko.stream.impl.io.compression" -> "com.github.luben.zstd",
+      "org.apache.pekko.stream.javadsl" -> "org.jspecify.annotations"
     ).++(cryptoJlinkIgnore)
       .++(loggingJlinkIgnore)
 

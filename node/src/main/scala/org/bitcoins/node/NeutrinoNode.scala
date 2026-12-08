@@ -1,16 +1,12 @@
 package org.bitcoins.node
 
+import org.bitcoins.commons.util.BackpressureSourceQueue
 import org.bitcoins.asyncutil.AsyncUtil
 import org.bitcoins.chain.config.ChainAppConfig
 import org.bitcoins.core.api.chain.ChainQueryApi.FilterResponse
 import org.apache.pekko.{Done, NotUsed}
 import org.apache.pekko.actor.{ActorSystem, Cancellable}
-import org.apache.pekko.stream.{
-  ActorAttributes,
-  OverflowStrategy,
-  QueueOfferResult,
-  Supervision
-}
+import org.apache.pekko.stream.{ActorAttributes, QueueOfferResult, Supervision}
 import org.apache.pekko.stream.scaladsl.{
   Keep,
   RunnableGraph,
@@ -54,12 +50,9 @@ case class NeutrinoNode(
     NodeStreamMessage,
     SourceQueueWithComplete[NodeStreamMessage]
   ] = {
-    Source
-      .queue[NodeStreamMessage](
-        100 * nodeAppConfig.maxConnectedPeers,
-        overflowStrategy = OverflowStrategy.backpressure,
-        maxConcurrentOffers = Runtime.getRuntime.availableProcessors()
-      )
+    BackpressureSourceQueue.source[NodeStreamMessage](
+      100 * nodeAppConfig.maxConnectedPeers
+    )
   }
 
   override lazy val peerManager: PeerManager = {

@@ -1,7 +1,6 @@
 package org.bitcoins.server
 
 import org.apache.pekko.actor.{ActorSystem, Cancellable}
-import org.apache.pekko.stream.OverflowStrategy
 import org.apache.pekko.stream.scaladsl.{
   Flow,
   Keep,
@@ -11,6 +10,7 @@ import org.apache.pekko.stream.scaladsl.{
   SourceQueueWithComplete
 }
 import org.apache.pekko.{Done, NotUsed}
+import org.bitcoins.commons.util.BackpressureSourceQueue
 import org.bitcoins.chain.ChainCallbacks
 import org.bitcoins.commons.jsonmodels.bitcoind.GetBlockHeaderResult
 import org.bitcoins.commons.util.BitcoinSLogger
@@ -247,8 +247,8 @@ object BitcoindRpcBackendUtil extends BitcoinSLogger {
     val rawTxOpt
         : Option[(SourceQueueWithComplete[Transaction], ZMQSubscriber)] =
       zmqConfig.rawTx.map { zmq =>
-        val queue = Source
-          .queue[Transaction](zmqQueueBufferSize, OverflowStrategy.backpressure)
+        val queue = BackpressureSourceQueue
+          .source[Transaction](zmqQueueBufferSize)
           .mapAsync(parallelism = 1) { tx =>
             logger.debug(s"Received tx ${tx.txIdBE.hex}, processing")
             wallet.transactionProcessing
@@ -280,8 +280,8 @@ object BitcoindRpcBackendUtil extends BitcoinSLogger {
 
     val rawBlockOpt: Option[(SourceQueueWithComplete[Block], ZMQSubscriber)] =
       zmqConfig.rawBlock.map { zmq =>
-        val queue = Source
-          .queue[Block](zmqQueueBufferSize, OverflowStrategy.backpressure)
+        val queue = BackpressureSourceQueue
+          .source[Block](zmqQueueBufferSize)
           .mapAsync(parallelism = 1) { block =>
             logger.info(
               s"Received block ${block.blockHeader.hashBE.hex}, processing"
@@ -542,7 +542,7 @@ object BitcoindRpcBackendUtil extends BitcoinSLogger {
     import system.dispatcher
     val atomicPrevCount = new AtomicInteger(prevCount)
     val queueSource: Source[Int, SourceQueueWithComplete[Int]] =
-      Source.queue[Int](16, OverflowStrategy.backpressure)
+      BackpressureSourceQueue.source[Int](16)
     val numParallelism = FutureUtil.getParallelism
 
     val fetchBlocksFlow =

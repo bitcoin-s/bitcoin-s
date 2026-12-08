@@ -2,13 +2,13 @@ package org.bitcoins.dlc.wallet.callback
 
 import org.apache.pekko.Done
 import org.apache.pekko.actor.ActorSystem
-import org.apache.pekko.stream.OverflowStrategy
 import org.apache.pekko.stream.scaladsl.{
   Keep,
   Sink,
   Source,
   SourceQueueWithComplete
 }
+import org.bitcoins.commons.util.BackpressureSourceQueue
 import org.bitcoins.commons.util.BitcoinSLogger
 import org.bitcoins.core.api.CallbackHandler
 import org.bitcoins.core.api.dlc.wallet.db.IncomingDLCOfferDb
@@ -21,7 +21,6 @@ import scala.concurrent.Future
 
 case class DLCWalletCallbackStreamManager(
     callbacks: DLCWalletCallbacks,
-    overflowStrategy: OverflowStrategy = OverflowStrategy.backpressure,
     maxBufferSize: Int = 16
 )(implicit system: ActorSystem)
     extends DLCWalletCallbacks
@@ -32,7 +31,7 @@ case class DLCWalletCallbackStreamManager(
 
   private val stateChangeSource
       : Source[DLCStatus, SourceQueueWithComplete[DLCStatus]] = {
-    Source.queue(maxBufferSize, overflowStrategy)
+    BackpressureSourceQueue.source(maxBufferSize)
   }
 
   private val stateChangeSink: Sink[DLCStatus, Future[Done]] = {
@@ -49,7 +48,7 @@ case class DLCWalletCallbackStreamManager(
                                      SourceQueueWithComplete[
                                        IncomingDLCOfferDb
                                      ]] = {
-    Source.queue(maxBufferSize, overflowStrategy)
+    BackpressureSourceQueue.source(maxBufferSize)
   }
 
   private val offerAddSink: Sink[IncomingDLCOfferDb, Future[Done]] = {
@@ -64,7 +63,7 @@ case class DLCWalletCallbackStreamManager(
 
   private val offerRemoveSource
       : Source[Sha256Digest, SourceQueueWithComplete[Sha256Digest]] = {
-    Source.queue(maxBufferSize, overflowStrategy)
+    BackpressureSourceQueue.source(maxBufferSize)
   }
 
   private val offerRemoveSink: Sink[Sha256Digest, Future[Done]] = {
