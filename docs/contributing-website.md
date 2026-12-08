@@ -34,7 +34,7 @@ or in the "API reference" link in the footer.
 For running the website locally, you'll need:
 
 - `yarn` (https://yarnpkg.com/lang/en/docs/install-ci/)
-- `sbt` (https://www.scala-sbt.org/1.0/docs/Setup.html)
+- `sbt` (https://www.scala-sbt.org/1.x/docs/Setup.html)
 
 > In case you want to contribute substantial structural changes to the website,
 > we suggest to read
