@@ -79,9 +79,6 @@ jobs:
           tag=$(git describe --tags --abbrev=0 2>/dev/null || echo "1.0.0")
           echo "tag=$tag" >> $GITHUB_OUTPUT
       # Tested building specific projects that are being exported only, but global packageBin seems to be faster
-      - name: install sbt as workaround https://github.com/actions/setup-java/issues/627
-        if: runner.os == 'macOS'
-        run: brew install sbt
       - name: Build all zips
         shell: bash # windows needs shell defined
         run: sbt "universal:stage;universal:packageBin"

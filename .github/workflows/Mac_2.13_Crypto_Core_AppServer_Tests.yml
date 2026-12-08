@@ -1,9 +1,11 @@
 name: Mac 2.13 Crypto, Core, AppServer
-env:
-  COVERALLS_REPO_TOKEN: ${{ secrets.COVERALLS_REPO_TOKEN }}
-
 on:
   pull_request:
+
+# Cancel superseded runs when new commits are pushed to the same PR
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -13,8 +15,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
       - name: Setup JDK
         uses: actions/setup-java@v6
         with:
@@ -23,15 +23,13 @@ jobs:
           cache: 'sbt'
       - name: Install sbt
         uses: sbt/setup-sbt@v1
-      - name: Cache
+      # Dependency caches (~/.ivy2, ~/.sbt, coursier) are handled by setup-java's
+      # `cache: 'sbt'`. This only caches the bitcoind/eclair/lnd/c-lightning
+      # binaries the tests download, keyed on the files that pin their versions.
+      - name: Cache test binaries
         uses: actions/cache@v6
         with:
-          path: |
-            ~/.ivy2/cache
-            ~/.sbt
-            ~/.bitcoin-s/binaries
-          key: ${{ runner.os }}-wallet-node-dlc-test-cache-${{ hashFiles('**/*.sbt', 'project/**.scala', 'project/build.properties') }}
-          restore-keys: |
-            ${{ runner.os }}-wallet-node-dlc-test-cache-
+          path: ${{ runner.os == 'macOS' && '~/Library/Application Support/bitcoin-s/binaries' || '~/.bitcoin-s/binaries' }}
+          key: ${{ runner.os }}-binaries-mac-crypto-core-appserver-${{ hashFiles('bitcoind-rpc/bitcoind-rpc.sbt', 'eclair-rpc/eclair-rpc.sbt', 'lnd-rpc/lnd-rpc.sbt', 'clightning-rpc/clightning-rpc.sbt') }}
       - name: run tests
-        run: sbt coverage cryptoTestJVM/test coreTestJVM/test secp256k1jni/test zmq/test appCommonsTest/test asyncUtilsTestJVM/test chainTest/test dlcNodeTest/test appServerTest/test serverGrpcTest/test cliGrpcTest/test
+        run: sbt cryptoTestJVM/test coreTestJVM/test secp256k1jni/test zmq/test appCommonsTest/test asyncUtilsTestJVM/test chainTest/test dlcNodeTest/test appServerTest/test serverGrpcTest/test cliGrpcTest/test
