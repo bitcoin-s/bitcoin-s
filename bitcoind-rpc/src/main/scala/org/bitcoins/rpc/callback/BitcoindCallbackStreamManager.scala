@@ -2,13 +2,9 @@ package org.bitcoins.rpc.callback
 
 import org.apache.pekko.Done
 import org.apache.pekko.actor.ActorSystem
-import org.apache.pekko.stream.scaladsl.{
-  Keep,
-  Sink,
-  Source,
-  SourceQueueWithComplete
-}
-import org.bitcoins.commons.util.BackpressureSourceQueue
+import org.apache.pekko.stream.BoundedSourceQueue
+import org.apache.pekko.stream.scaladsl.{Keep, Sink, Source}
+import org.bitcoins.commons.util.SourceQueueUtil
 import org.bitcoins.commons.util.BitcoinSLogger
 import org.bitcoins.core.api.CallbackHandler
 import org.bitcoins.core.api.callback.{OnBlockReceived, OnTxReceived}
@@ -21,7 +17,7 @@ import scala.concurrent.{ExecutionContext, Future}
 
 case class BitcoindCallbackStreamManager(
     callbacks: BitcoindCallbacks,
-    maxBufferSize: Int = 16)(implicit system: ActorSystem)
+    maxBufferSize: Int = 128)(implicit system: ActorSystem)
     extends BitcoindCallbacks
     with StartStopAsync[Unit]
     with BitcoinSLogger {
@@ -52,9 +48,8 @@ case class BitcoindCallbackStreamManager(
     }
   }
 
-  private val blockQueueSource
-      : Source[Block, SourceQueueWithComplete[Block]] = {
-    BackpressureSourceQueue.source(maxBufferSize)
+  private val blockQueueSource: Source[Block, BoundedSourceQueue[Block]] = {
+    Source.queue(maxBufferSize)
   }
 
   private val blockSink: Sink[Block, Future[Done]] = {
@@ -67,8 +62,8 @@ case class BitcoindCallbackStreamManager(
     matSourceAndQueue(blockQueueSource, blockSink)
 
   private val txQueueSource
-      : Source[Transaction, SourceQueueWithComplete[Transaction]] = {
-    BackpressureSourceQueue.source(maxBufferSize)
+      : Source[Transaction, BoundedSourceQueue[Transaction]] = {
+    Source.queue(maxBufferSize)
   }
 
   private val txSink: Sink[Transaction, Future[Done]] = {
@@ -81,9 +76,9 @@ case class BitcoindCallbackStreamManager(
     matSourceAndQueue(txQueueSource, txSink)
 
   private def matSourceAndQueue[T](
-      source: Source[T, SourceQueueWithComplete[T]],
+      source: Source[T, BoundedSourceQueue[T]],
       sink: Sink[T, Future[Done]]
-  ): (SourceQueueWithComplete[T], Future[Done]) = {
+  ): (BoundedSourceQueue[T], Future[Done]) = {
     source
       .toMat(sink)(Keep.both)
       .run()
@@ -108,16 +103,12 @@ case class BitcoindCallbackStreamManager(
   override def executeOnTxReceivedCallbacks(
       tx: Transaction
   )(implicit ec: ExecutionContext): Future[Unit] = {
-    txQueue
-      .offer(tx)
-      .map(_ => ())
+    SourceQueueUtil.offer(txQueue, tx, "txQueue", maxBufferSize)
   }
 
   override def executeOnBlockReceivedCallbacks(
       block: Block
   )(implicit ec: ExecutionContext): Future[Unit] = {
-    blockQueue
-      .offer(block)
-      .map(_ => ())
+    SourceQueueUtil.offer(blockQueue, block, "blockQueue", maxBufferSize)
   }
 }

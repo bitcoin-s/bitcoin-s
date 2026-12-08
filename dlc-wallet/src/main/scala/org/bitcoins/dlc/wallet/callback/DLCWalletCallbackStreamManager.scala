@@ -2,13 +2,8 @@ package org.bitcoins.dlc.wallet.callback
 
 import org.apache.pekko.Done
 import org.apache.pekko.actor.ActorSystem
-import org.apache.pekko.stream.scaladsl.{
-  Keep,
-  Sink,
-  Source,
-  SourceQueueWithComplete
-}
-import org.bitcoins.commons.util.BackpressureSourceQueue
+import org.apache.pekko.stream.BoundedSourceQueue
+import org.apache.pekko.stream.scaladsl.{Keep, Sink, Source}
 import org.bitcoins.commons.util.BitcoinSLogger
 import org.bitcoins.core.api.CallbackHandler
 import org.bitcoins.core.api.dlc.wallet.db.IncomingDLCOfferDb
@@ -21,7 +16,7 @@ import scala.concurrent.Future
 
 case class DLCWalletCallbackStreamManager(
     callbacks: DLCWalletCallbacks,
-    maxBufferSize: Int = 16
+    maxBufferSize: Int = 128
 )(implicit system: ActorSystem)
     extends DLCWalletCallbacks
     with StartStopAsync[Unit]
@@ -30,8 +25,8 @@ case class DLCWalletCallbackStreamManager(
   import system.dispatcher
 
   private val stateChangeSource
-      : Source[DLCStatus, SourceQueueWithComplete[DLCStatus]] = {
-    BackpressureSourceQueue.source(maxBufferSize)
+      : Source[DLCStatus, BoundedSourceQueue[DLCStatus]] = {
+    Source.queue(maxBufferSize)
   }
 
   private val stateChangeSink: Sink[DLCStatus, Future[Done]] = {
@@ -45,10 +40,10 @@ case class DLCWalletCallbackStreamManager(
   }
 
   private val offerAddSource: Source[IncomingDLCOfferDb,
-                                     SourceQueueWithComplete[
+                                     BoundedSourceQueue[
                                        IncomingDLCOfferDb
                                      ]] = {
-    BackpressureSourceQueue.source(maxBufferSize)
+    Source.queue(maxBufferSize)
   }
 
   private val offerAddSink: Sink[IncomingDLCOfferDb, Future[Done]] = {
@@ -62,8 +57,8 @@ case class DLCWalletCallbackStreamManager(
   }
 
   private val offerRemoveSource
-      : Source[Sha256Digest, SourceQueueWithComplete[Sha256Digest]] = {
-    BackpressureSourceQueue.source(maxBufferSize)
+      : Source[Sha256Digest, BoundedSourceQueue[Sha256Digest]] = {
+    Source.queue(maxBufferSize)
   }
 
   private val offerRemoveSink: Sink[Sha256Digest, Future[Done]] = {
@@ -130,9 +125,9 @@ case class DLCWalletCallbackStreamManager(
   }
 
   private def matSourceAndQueue[T](
-      source: Source[T, SourceQueueWithComplete[T]],
+      source: Source[T, BoundedSourceQueue[T]],
       sink: Sink[T, Future[Done]]
-  ): (SourceQueueWithComplete[T], Future[Done]) = {
+  ): (BoundedSourceQueue[T], Future[Done]) = {
     source
       .toMat(sink)(Keep.both)
       .run()
