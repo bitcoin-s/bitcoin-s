@@ -5,8 +5,7 @@
       "bips"
     ],
     "Getting Setup": [
-      "getting-setup",
-      "ui-setup"
+      "getting-setup"
     ],
     "Applications": [
       "applications/cli",
