@@ -1,19 +1,12 @@
 package org.bitcoins.node
 
-import org.bitcoins.commons.util.BackpressureSourceQueue
 import org.bitcoins.asyncutil.AsyncUtil
 import org.bitcoins.chain.config.ChainAppConfig
 import org.bitcoins.core.api.chain.ChainQueryApi.FilterResponse
 import org.apache.pekko.{Done, NotUsed}
 import org.apache.pekko.actor.{ActorSystem, Cancellable}
-import org.apache.pekko.stream.{ActorAttributes, QueueOfferResult, Supervision}
-import org.apache.pekko.stream.scaladsl.{
-  Keep,
-  RunnableGraph,
-  Source,
-  SourceQueue,
-  SourceQueueWithComplete
-}
+import org.apache.pekko.stream.{ActorAttributes, Supervision}
+import org.apache.pekko.stream.scaladsl.{Keep, RunnableGraph, Sink, Source}
 import org.bitcoins.core.api.node.{NodeType, Peer}
 import org.bitcoins.core.p2p.{
   GetDataMessage,
@@ -38,7 +31,7 @@ case class NeutrinoNode(
     override val chainAppConfig: ChainAppConfig,
     override val system: ActorSystem)
     extends Node
-    with SourceQueue[NodeStreamMessage] {
+    with NodeStreamQueue {
   require(
     nodeAppConfig.nodeType == NodeType.NeutrinoNode,
     s"We need our Neutrino mode enabled to be able to construct a Neutrino node, got=${nodeAppConfig.nodeType}!"
@@ -46,12 +39,11 @@ case class NeutrinoNode(
 
   private val isStarted: AtomicBoolean = new AtomicBoolean(false)
 
-  private val dataMessageStreamSource: Source[
-    NodeStreamMessage,
-    SourceQueueWithComplete[NodeStreamMessage]
-  ] = {
-    BackpressureSourceQueue.source[NodeStreamMessage](
-      100 * nodeAppConfig.maxConnectedPeers
+  private val dataMessageStreamSource
+      : Source[NodeStreamMessage, NodeStreamQueueWithComplete] = {
+    NodeStreamQueue.source(
+      bufferSize = 100 * nodeAppConfig.maxConnectedPeers,
+      perProducerBufferSize = 16
     )
   }
 
@@ -63,8 +55,20 @@ case class NeutrinoNode(
     )
   }
 
-  private var queueOpt: Option[SourceQueueWithComplete[NodeStreamMessage]] =
+  @volatile private var queueOpt: Option[NodeStreamQueueWithComplete] =
     None
+
+  private val notStartedQueue: NodeStreamQueue = NodeStreamQueue.notStarted(
+    s"NeutrinoNode not started, cannot process p2p message until NeutrinoNode.start() is called"
+  )
+
+  /** The queue for the currently running stream. [[PeerManager]] and
+    * [[org.bitcoins.node.networking.peer.PeerConnection]] hold a reference to
+    * this node rather than the queue because the stream is re-created every
+    * time the node is restarted
+    */
+  private def currentQueue: NodeStreamQueue =
+    queueOpt.getOrElse(notStartedQueue)
 
   private var streamDoneFOpt: Option[Future[NodeState]] = None
 
@@ -227,7 +231,6 @@ case class NeutrinoNode(
       queueOpt match {
         case Some(q) =>
           q.offer(NodeStreamMessage.PeerHealthCheck)
-            .map(_ => ())
         case None =>
           logger.warn(s"No queue defined for inactivity check")
           Future.unit
@@ -250,22 +253,9 @@ case class NeutrinoNode(
     )(healthChecksRunnable())
   }
 
-  override def offer(elem: NodeStreamMessage): Future[QueueOfferResult] = {
-    queueOpt match {
-      case Some(queue) => queue.offer(elem)
-      case None =>
-        Future.failed(
-          new RuntimeException(
-            s"NeutrinoNode not started, cannot process p2p message until NeutrinoNode.start() is called"
-          )
-        )
-    }
-  }
+  override def offer(elem: NodeStreamMessage): Future[Unit] =
+    currentQueue.offer(elem)
 
-  override def watchCompletion(): Future[Done] = {
-    queueOpt match {
-      case Some(queue) => queue.watchCompletion()
-      case None        => Future.successful(Done)
-    }
-  }
+  override def peerSink: Sink[NodeStreamMessage, NotUsed] =
+    currentQueue.peerSink
 }

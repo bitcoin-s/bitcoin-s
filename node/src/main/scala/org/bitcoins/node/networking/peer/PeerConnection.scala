@@ -12,7 +12,6 @@ import org.apache.pekko.stream.scaladsl.{
   RunnableGraph,
   Sink,
   Source,
-  SourceQueue,
   Tcp
 }
 import org.apache.pekko.stream.{Attributes, KillSwitches, UniqueKillSwitch}
@@ -25,11 +24,11 @@ import org.bitcoins.core.api.node.Peer
 import org.bitcoins.core.api.node.constant.NodeConstants
 import org.bitcoins.core.number.Int32
 import org.bitcoins.core.p2p.*
-import org.bitcoins.core.util.{FutureUtil, NetworkUtil}
+import org.bitcoins.core.util.NetworkUtil
 import org.bitcoins.node.NodeStreamMessage.DisconnectedPeer
 import org.bitcoins.node.config.NodeAppConfig
 import org.bitcoins.node.networking.peer.PeerConnection.ConnectionGraph
-import org.bitcoins.node.{NodeStreamMessage, P2PLogger}
+import org.bitcoins.node.{NodeStreamMessage, NodeStreamQueue, P2PLogger}
 import org.bitcoins.tor.{Socks5Connection, Socks5ConnectionState}
 import scodec.bits.ByteVector
 
@@ -37,9 +36,7 @@ import java.net.InetSocketAddress
 import scala.concurrent.duration.DurationInt
 import scala.concurrent.{Future, Promise}
 
-case class PeerConnection(
-    peer: Peer,
-    inboundQueue: SourceQueue[NodeStreamMessage])(implicit
+case class PeerConnection(peer: Peer, inboundQueue: NodeStreamQueue)(implicit
     nodeAppConfig: NodeAppConfig,
     chainAppConfig: ChainAppConfig,
     system: ActorSystem
@@ -138,17 +135,24 @@ case class PeerConnection(
         : Sink[Vector[NetworkMessage], (UniqueKillSwitch, Future[Done])] = {
       Flow[Vector[NetworkMessage]]
         .mapConcat(identity)
-        .mapAsync(FutureUtil.getParallelism) { msg =>
-          val wrapper = msg.payload match {
+        .map[NodeStreamMessage] { msg =>
+          msg.payload match {
             case c: ControlPayload =>
               NodeStreamMessage.ControlMessageWrapper(c, peer)
             case d: DataPayload =>
               NodeStreamMessage.DataMessageWrapper(d, peer)
           }
-          inboundQueue.offer(wrapper)
         }
         .viaMat(KillSwitches.single)(Keep.right)
-        .toMat(Sink.ignore)(Keep.both)
+        .watchTermination(Keep.both)
+        // the connection failing must not fail the node's stream, the failure
+        // is still observable via the watchTermination future above
+        .recoverWithRetries(1, { case _ => Source.empty })
+        // emit the disconnect in-band, after every message we received from
+        // this connection, so the node never sees a message from a peer after
+        // it has processed that peer's disconnection
+        .concat(Source.lazySingle(() => DisconnectedPeer(peer, false)))
+        .to(inboundQueue.peerSink)
     }
 
     val runningStream
@@ -250,15 +254,11 @@ case class PeerConnection(
             )
             _ = {
               connectionGraphOpt = Some(graph)
-              val _ = graph.streamDoneF
-                .onComplete {
-                  case scala.util.Success(_) =>
-                    handleStreamComplete()
-                  case scala.util.Failure(err) =>
-                    logger.debug(
-                      s"Connection with peer=$peer failed with err=${err.getMessage}"
-                    )
-                    handleStreamComplete()
+              val _ = graph.streamDoneF.failed
+                .foreach { err =>
+                  logger.debug(
+                    s"Connection with peer=$peer failed with err=${err.getMessage}"
+                  )
                 }
             }
             _ = resetReconnect()
@@ -272,14 +272,6 @@ case class PeerConnection(
         }
         resultF.map(_ => ())
     }
-  }
-
-  private def handleStreamComplete(): Future[Unit] = {
-    val disconnectedPeer = DisconnectedPeer(peer, false)
-    val offerF = inboundQueue
-      .offer(disconnectedPeer)
-      .map(_ => ())
-    offerF
   }
 
   /** resets reconnect state after connecting to a peer */

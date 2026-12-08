@@ -1,7 +1,7 @@
 package org.bitcoins.node
 
 import org.apache.pekko.Done
-import org.apache.pekko.stream.scaladsl.{Sink, SourceQueue}
+import org.apache.pekko.stream.scaladsl.Sink
 import org.bitcoins.asyncutil.AsyncUtil
 import org.bitcoins.chain.blockchain.ChainHandler
 import org.bitcoins.chain.config.ChainAppConfig
@@ -33,7 +33,7 @@ import scala.concurrent.{ExecutionContext, Future}
 case class PeerManager(
     paramPeers: Vector[Peer],
     walletCreationTimeOpt: Option[Instant],
-    queue: SourceQueue[NodeStreamMessage]
+    queue: NodeStreamQueue
 )(implicit
     ec: ExecutionContext,
     nodeAppConfig: NodeAppConfig,
@@ -49,7 +49,7 @@ case class PeerManager(
 
   override def connectPeer(peer: Peer): Future[Unit] = {
     val c = ConnectPeer(peer)
-    queue.offer(c).map(_ => ())
+    queue.offer(c)
   }
 
   override def peers: Set[Peer] = _peerDataMap.keys.toSet
@@ -142,7 +142,7 @@ case class PeerManager(
 
   def disconnectPeer(peer: Peer): Future[Unit] = {
     logger.debug(s"Disconnecting persistent peer=$peer")
-    queue.offer(InitializeDisconnect(peer)).map(_ => ())
+    queue.offer(InitializeDisconnect(peer))
   }
 
   override def start(): Future[PeerManager] = {
@@ -408,7 +408,7 @@ case class PeerManager(
 
     payload match {
       case _: GetHeadersMessage =>
-        queue.offer(HeaderTimeoutWrapper(peer)).map(_ => ())
+        queue.offer(HeaderTimeoutWrapper(peer))
       case _ =>
         state match {
           case syncState: SyncNodeState =>
@@ -462,7 +462,6 @@ case class PeerManager(
         case e: ExpectsResponse =>
           queue
             .offer(QueryTimeout(peer, e))
-            .map(_ => ())
         case _: NetworkPayload =>
           val exn = new RuntimeException(
             s"Cannot have sendResponseTimeout for msg=${payload.commandName} for non ExpectsResponse payload"
@@ -920,7 +919,7 @@ case class PeerManager(
 
   def sync(syncPeerOpt: Option[Peer]): Future[Unit] = {
     val s = StartSync(syncPeerOpt)
-    queue.offer(s).map(_ => ())
+    queue.offer(s)
   }
 
   /** Helper method to sync the blockchain over the network
