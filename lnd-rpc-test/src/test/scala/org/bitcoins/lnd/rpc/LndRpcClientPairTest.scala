@@ -1,8 +1,8 @@
 package org.bitcoins.lnd.rpc
 
-import org.apache.pekko.stream._
 import org.apache.pekko.stream.scaladsl._
 import lnrpc._
+import org.bitcoins.commons.util.BackpressureSourceQueue
 import org.bitcoins.core.currency._
 import org.bitcoins.core.number._
 import org.bitcoins.core.protocol.BigSizeUInt
@@ -43,8 +43,8 @@ class LndRpcClientPairTest extends DualLndFixture with LndUtils {
     val (_, lndA, lndB) = param
 
     val (queue, source) =
-      Source
-        .queue[ChannelAcceptResponse](200, OverflowStrategy.dropHead)
+      BackpressureSourceQueue
+        .droppingSource[ChannelAcceptResponse](200)
         .toMat(BroadcastHub.sink)(Keep.both)
         .run()
 

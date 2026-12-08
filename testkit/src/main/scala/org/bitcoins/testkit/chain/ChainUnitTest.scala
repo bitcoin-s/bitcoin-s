@@ -1,9 +1,10 @@
 package org.bitcoins.testkit.chain
 
 import org.apache.pekko.actor.ActorSystem
-import org.apache.pekko.stream.{Materializer, OverflowStrategy}
+import org.apache.pekko.stream.Materializer
 import org.apache.pekko.stream.scaladsl.{Sink, Source, SourceQueueWithComplete}
 import com.typesafe.config.ConfigFactory
+import org.bitcoins.commons.util.BackpressureSourceQueue
 import org.bitcoins.asyncutil.AsyncUtil
 import org.bitcoins.chain.ChainVerificationLogger
 import org.bitcoins.chain.blockchain.sync.ChainSync
@@ -266,8 +267,8 @@ trait ChainUnitTest extends BitcoinSFixture with PostgresTestDatabase {
         }
         processF.map(_ => ())
       }
-      val queue: SourceQueueWithComplete[Block] = Source
-        .queue[Block](10, OverflowStrategy.backpressure)
+      val queue: SourceQueueWithComplete[Block] = BackpressureSourceQueue
+        .source[Block](10)
         .batch(100, { t => Vector(t) }) { (vec, t) => vec.appended(t) }
         .to(sink)
         .run()(using Materializer.matFromSystem(using system))

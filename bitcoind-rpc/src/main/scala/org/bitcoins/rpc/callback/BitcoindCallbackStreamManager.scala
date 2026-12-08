@@ -2,13 +2,13 @@ package org.bitcoins.rpc.callback
 
 import org.apache.pekko.Done
 import org.apache.pekko.actor.ActorSystem
-import org.apache.pekko.stream.OverflowStrategy
 import org.apache.pekko.stream.scaladsl.{
   Keep,
   Sink,
   Source,
   SourceQueueWithComplete
 }
+import org.bitcoins.commons.util.BackpressureSourceQueue
 import org.bitcoins.commons.util.BitcoinSLogger
 import org.bitcoins.core.api.CallbackHandler
 import org.bitcoins.core.api.callback.{OnBlockReceived, OnTxReceived}
@@ -21,7 +21,6 @@ import scala.concurrent.{ExecutionContext, Future}
 
 case class BitcoindCallbackStreamManager(
     callbacks: BitcoindCallbacks,
-    overflowStrategy: OverflowStrategy = OverflowStrategy.backpressure,
     maxBufferSize: Int = 16)(implicit system: ActorSystem)
     extends BitcoindCallbacks
     with StartStopAsync[Unit]
@@ -55,7 +54,7 @@ case class BitcoindCallbackStreamManager(
 
   private val blockQueueSource
       : Source[Block, SourceQueueWithComplete[Block]] = {
-    Source.queue(maxBufferSize, overflowStrategy)
+    BackpressureSourceQueue.source(maxBufferSize)
   }
 
   private val blockSink: Sink[Block, Future[Done]] = {
@@ -69,7 +68,7 @@ case class BitcoindCallbackStreamManager(
 
   private val txQueueSource
       : Source[Transaction, SourceQueueWithComplete[Transaction]] = {
-    Source.queue(maxBufferSize, overflowStrategy)
+    BackpressureSourceQueue.source(maxBufferSize)
   }
 
   private val txSink: Sink[Transaction, Future[Done]] = {

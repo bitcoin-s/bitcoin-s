@@ -1,7 +1,6 @@
 package org.bitcoins.node.networking.peer
 
 import org.apache.pekko.NotUsed
-import org.apache.pekko.stream.OverflowStrategy
 import org.apache.pekko.stream.scaladsl.{
   Flow,
   Keep,
@@ -11,6 +10,7 @@ import org.apache.pekko.stream.scaladsl.{
   Tcp
 }
 import org.apache.pekko.util.ByteString
+import org.bitcoins.commons.util.BackpressureSourceQueue
 import org.bitcoins.asyncutil.AsyncUtil
 import org.bitcoins.chain.config.ChainAppConfig
 import org.bitcoins.core.api.node.Peer
@@ -95,8 +95,8 @@ class PeerConnectionTest extends NodeUnitTest {
       chainAppConfig: ChainAppConfig,
       nodeAppConfig: NodeAppConfig): TestHelper = {
     val (aggregateInboundQueue, aggregateInboundSource) =
-      Source
-        .queue[NodeStreamMessage](1024, OverflowStrategy.backpressure)
+      BackpressureSourceQueue
+        .source[NodeStreamMessage](1024)
         .preMaterialize()
 
     val socket =

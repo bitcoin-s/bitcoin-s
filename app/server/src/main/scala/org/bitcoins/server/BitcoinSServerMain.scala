@@ -2,7 +2,6 @@ package org.bitcoins.server
 
 import org.apache.pekko.{Done, NotUsed}
 import org.apache.pekko.actor.ActorSystem
-import org.apache.pekko.stream.OverflowStrategy
 import org.apache.pekko.stream.scaladsl.{
   BroadcastHub,
   Keep,
@@ -10,6 +9,7 @@ import org.apache.pekko.stream.scaladsl.{
   Source,
   SourceQueueWithComplete
 }
+import org.bitcoins.commons.util.BackpressureSourceQueue
 import org.bitcoins.asyncutil.AsyncUtil
 import org.bitcoins.asyncutil.AsyncUtil.Exponential
 import org.bitcoins.chain.ChainCallbacks
@@ -707,14 +707,15 @@ class BitcoinSServerMain(override val serverArgParser: ServerArgParser)(implicit
     val maxBufferSize: Int = 25
 
     /** This will queue [[maxBufferSize]] elements in the queue. Once the buffer
-      * size is reached, we will drop the first element in the buffer
+      * size is reached, we will drop the newest element (pekko 2.0 no longer
+      * supports dropping the head of a source queue)
       */
     val tuple = {
       // from: https://github.com/akka/akka-http/issues/3039#issuecomment-610263181
       // the BroadcastHub.sink is needed to avoid these errors
       // 'Websocket handler failed with Processor actor'
-      Source
-        .queue[WsNotification[?]](maxBufferSize, OverflowStrategy.dropHead)
+      BackpressureSourceQueue
+        .droppingSource[WsNotification[?]](maxBufferSize)
         .toMat(BroadcastHub.sink)(Keep.both)
         .run()
     }
