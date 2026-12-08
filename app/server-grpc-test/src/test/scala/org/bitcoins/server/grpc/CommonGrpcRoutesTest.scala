@@ -49,7 +49,7 @@ class CommonGrpcRoutesTest extends ServerGrpcFixture {
     }
   }
 
-  it must "authenticate with the configured password" in { _ =>
+  it must "authenticate with the configured password" in { clientServer =>
     val password = "topsecret"
     val port = RpcUtil.randomPort
     val dlcNode = MockDLCNodeApi.fresh()
@@ -61,7 +61,7 @@ class CommonGrpcRoutesTest extends ServerGrpcFixture {
       chainApi = MockChainApi,
       network = network,
       startedTorConfigF = Future.unit,
-      nodeApiF = Future.successful(MockNodeApi),
+      nodeApiF = Future.successful(clientServer.nodeApi),
       dlcNodeF = Future.successful(dlcNode)
     )
     val clientSettings = org.apache.pekko.grpc.GrpcClientSettings

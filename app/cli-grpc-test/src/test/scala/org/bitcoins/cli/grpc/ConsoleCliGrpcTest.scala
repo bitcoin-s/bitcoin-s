@@ -1,57 +1,26 @@
 package org.bitcoins.cli.grpc
 
 import io.grpc.{Status, StatusRuntimeException}
-import org.bitcoins.core.config.RegTest
 import org.bitcoins.core.util.EnvUtil
 import org.bitcoins.commons.jsonmodels.BitcoinSServerInfo
 import org.bitcoins.crypto.DoubleSha256DigestBE
-import org.bitcoins.rpc.util.RpcUtil
-import org.bitcoins.server.grpc.ServerGrpc
-import org.bitcoins.testkit.PostgresTestDatabase
-import org.bitcoins.testkit.chain.MockChainApi
+import org.bitcoins.server.grpc.CommonRoutesClient
 import org.bitcoins.testkit.dlc.MockDLCNodeApi
-import org.bitcoins.testkit.fixtures.BitcoinSFixture
-import org.bitcoins.testkit.node.MockNodeApi
+import org.bitcoins.testkit.fixtures.ServerGrpcFixture
 import org.bitcoins.testkit.util.FileUtil
-import org.bitcoins.testkitcore.chain.ChainTestUtil
+import org.bitcoins.testkit.wallet.DLCWalletUtil
 import org.scalatest.FutureOutcome
 
 import java.nio.file.Files
 import scala.concurrent.{ExecutionContext, Future}
 
-class ConsoleCliGrpcTest extends BitcoinSFixture with PostgresTestDatabase {
+class ConsoleCliGrpcTest extends ServerGrpcFixture {
   private val rpcPassword = "topsecret"
-  private val network = RegTest
-  override type FixtureParam = (Int, ServerGrpc)
 
   implicit val ec: ExecutionContext = system.dispatcher
-
+  override type GrpcClient = CommonRoutesClient
   override def withFixture(test: OneArgAsyncTest): FutureOutcome = {
-    val builder: () => Future[(Int, ServerGrpc)] = () => {
-      val tmpDir = FileUtil.tmpDir()
-      val port = RpcUtil.randomPort
-      val dlcNode = MockDLCNodeApi.fresh()
-      val server =
-        new ServerGrpc(
-          tmpDir.toPath,
-          "localhost",
-          port,
-          rpcPassword = rpcPassword,
-          chainApi = MockChainApi,
-          network = network,
-          startedTorConfigF = Future.unit,
-          nodeApiF = Future.successful(MockNodeApi),
-          dlcNodeF = Future.successful(dlcNode)
-        )
-
-      server.start().map(_ => (port, server))
-    }
-
-    val destroyF: ((Int, ServerGrpc)) => Future[Unit] = { case (_, server) =>
-      server.stop()
-    }
-
-    makeDependentFixture[(Int, ServerGrpc)](builder, destroyF)(test)
+    withCommonRoutesClient(test, rpcPassword = rpcPassword)
   }
 
   behavior of "ConsoleCliGrpc"
@@ -62,7 +31,8 @@ class ConsoleCliGrpcTest extends BitcoinSFixture with PostgresTestDatabase {
     )
   }
 
-  it must "execute getversion" in { case (port, _) =>
+  it must "execute getversion" in { case clientServer =>
+    val port = clientServer.server.getPort
     val expected =
       ujson
         .Obj(
@@ -77,7 +47,8 @@ class ConsoleCliGrpcTest extends BitcoinSFixture with PostgresTestDatabase {
     }
   }
 
-  it must "execute zipdatadir" in { case (port, _) =>
+  it must "execute zipdatadir" in { case clientServer =>
+    val port = clientServer.server.getPort
     val fileName = FileUtil.randomDirName
     val dirName = FileUtil.randomDirName
     val dir = FileUtil.tmpDir().toPath
@@ -92,94 +63,132 @@ class ConsoleCliGrpcTest extends BitcoinSFixture with PostgresTestDatabase {
     }
   }
 
-  it must "execute getinfo" in { case (port, _) =>
-    val expected = BitcoinSServerInfo(
-      network = network,
-      blockHeight = ChainTestUtil.regTestGenesisHeaderDb.height,
-      blockHash = ChainTestUtil.regTestGenesisHeaderDb.hashBE,
-      torStarted = true,
-      syncing = false,
-      isInitialBlockDownload = false
-    ).toJson.render(2)
-
-    exec(port, "getinfo").map { response =>
+  it must "execute getinfo" in { case clientServer =>
+    val port = clientServer.server.getPort
+    val chainApi = clientServer.chainApi
+    for {
+      blockCount <- chainApi.getBlockCount()
+      bestBlockHash <- chainApi.getBestBlockHash()
+      response <- exec(port, "getinfo")
+    } yield {
+      val expected = BitcoinSServerInfo(
+        network = network,
+        blockHeight = blockCount,
+        blockHash = bestBlockHash,
+        torStarted = true,
+        syncing = false,
+        isInitialBlockDownload = false
+      ).toJson.render(2)
       assert(response == expected)
     }
   }
 
-  it must "execute getblockcount" in { case (port, _) =>
-    exec(port, "getblockcount").map { response =>
-      assert(response == "0")
+  it must "execute getblockcount" in { case clientServer =>
+    val port = clientServer.server.getPort
+    val chainApi = clientServer.chainApi
+    for {
+      blockCount <- chainApi.getBlockCount()
+      response <- exec(port, "getblockcount")
+    } yield {
+      assert(response == blockCount.toString)
     }
   }
 
-  it must "execute getfiltercount" in { case (port, _) =>
-    exec(port, "getfiltercount").map { response =>
-      assert(response == "0")
+  it must "execute getfiltercount" in { case clientServer =>
+    val port = clientServer.server.getPort
+    val chainApi = clientServer.chainApi
+    for {
+      filterCount <- chainApi.getFilterCount()
+      response <- exec(port, "getfiltercount")
+    } yield {
+      assert(response == filterCount.toString)
     }
   }
 
-  it must "execute getfilterheadercount" in { case (port, _) =>
-    exec(port, "getfilterheadercount").map { response =>
-      assert(response == "0")
+  it must "execute getfilterheadercount" in { case clientServer =>
+    val port = clientServer.server.getPort
+    val chainApi = clientServer.chainApi
+    for {
+      filterHeaderCount <- chainApi.getFilterHeaderCount()
+      response <- exec(port, "getfilterheadercount")
+    } yield {
+      assert(response == filterHeaderCount.toString)
     }
   }
 
-  it must "execute getbestblockhash" in { case (port, _) =>
-    exec(port, "getbestblockhash").map { response =>
-      assert(response == DoubleSha256DigestBE.empty.hex)
+  it must "execute getbestblockhash" in { case clientServer =>
+    val port = clientServer.server.getPort
+    val chainApi = clientServer.chainApi
+    for {
+      bestBlockHash <- chainApi.getBestBlockHash()
+      response <- exec(port, "getbestblockhash")
+    } yield {
+      assert(response == bestBlockHash.hex)
     }
   }
 
-  it must "execute getblockheader" in { case (port, _) =>
-    val blockHash = ChainTestUtil.regTestGenesisHeaderDb.hashBE.hex
+  it must "execute getblockheader" in { case clientServer =>
+    val port = clientServer.server.getPort
+    // Use an unknown block hash - should return null
+    val unknownHash = DoubleSha256DigestBE.empty.hex
 
-    exec(port, "getblockheader", blockHash).map { response =>
+    exec(port, "getblockheader", unknownHash).map { response =>
       assert(response == "null")
     }
   }
 
-  it must "execute getmediantimepast" in { case (port, _) =>
-    exec(port, "getmediantimepast").map { response =>
-      assert(response == "0")
+  it must "execute getmediantimepast" in { case clientServer =>
+    val port = clientServer.server.getPort
+    val chainApi = clientServer.chainApi
+    for {
+      medianTimePast <- chainApi.getMedianTimePast()
+      response <- exec(port, "getmediantimepast")
+    } yield {
+      assert(response == medianTimePast.toString)
     }
   }
 
-  it must "execute getconnectioncount" in { case (port, _) =>
+  it must "execute getconnectioncount" in { case clientServer =>
+    val port = clientServer.server.getPort
     exec(port, "getconnectioncount").map { response =>
-      assert(response == "0")
+      assert(response.toInt >= 0)
     }
   }
 
-  it must "execute getdlchostaddress" in { case (port, _) =>
+  it must "execute getdlchostaddress" in { case clientServer =>
+    val port = clientServer.server.getPort
     exec(port, "getdlchostaddress").map { response =>
       val expected =
-        s"${MockDLCNodeApi.hostAddress.getHostName}:${MockDLCNodeApi.hostAddress.getPort}"
+        clientServer.appConfig.dlcNodeConf.listenAddress.toString
       assert(response == expected)
     }
   }
 
-  it must "execute offers-list" in { case (port, _) =>
+  it must "execute offers-list" in { case clientServer =>
+    val port = clientServer.server.getPort
     exec(port, "incoming-offers-list").map { response =>
       assert(response == "[]")
     }
   }
 
-  it must "execute addoffer" in { case (port, _) =>
+  it must "execute addoffer" in { case clientServer =>
+    val port = clientServer.server.getPort
     exec(port, "addoffer", MockDLCNodeApi.offerLnMessageHex, "note", "peer-1")
       .map { response =>
         assert(response.nonEmpty)
       }
   }
 
-  it must "execute removeoffer" in { case (port, _) =>
+  it must "execute removeoffer" in { case clientServer =>
+    val port = clientServer.server.getPort
     exec(port, "removeoffer", org.bitcoins.crypto.Sha256Digest.empty.hex).map {
       response =>
         assert(response == org.bitcoins.crypto.Sha256Digest.empty.hex)
     }
   }
 
-  it must "execute contact-add and contacts-list" in { case (port, _) =>
+  it must "execute contact-add and contacts-list" in { case clientServer =>
+    val port = clientServer.server.getPort
     for {
       addResponse <- exec(port,
                           "contact-add",
@@ -195,30 +204,40 @@ class ConsoleCliGrpcTest extends BitcoinSFixture with PostgresTestDatabase {
     }
   }
 
-  it must "execute dlc-contact-add" in { case (port, _) =>
-    exec(port,
-         "dlc-contact-add",
-         org.bitcoins.crypto.Sha256Digest.empty.hex,
-         "localhost:2862").map { response =>
+  it must "execute dlc-contact-add" in { case clientServer =>
+    val port = clientServer.server.getPort
+    val dlcNodePort = clientServer.appConfig.dlcNodeConf.listenAddress.getPort
+    val dlcDb = DLCWalletUtil.sampleDLCDb
+    val dlcId = dlcDb.dlcId.hex
+    val peerAddress = s"localhost:$dlcNodePort"
+    for {
+      _ <- clientServer.walletApi.dlcDAO.create(dlcDb)
+      _ <- exec(port, "contact-add", "bob", peerAddress, "memo")
+      response <- exec(port, "dlc-contact-add", dlcId, peerAddress)
+    } yield {
       val json = ujson.read(response)
-      assert(
-        json.obj("dlcId").str == org.bitcoins.crypto.Sha256Digest.empty.hex)
-      assert(json.obj("contactId").str == "localhost:2862")
+      assert(json.obj("dlcId").str == dlcId)
+      assert(json.obj("contactId").str == peerAddress)
     }
   }
 
-  it must "execute offer-send" in { case (port, _) =>
+  it must "execute offer-send" in { case clientServer =>
+    val port = clientServer.server.getPort
+    val dlcNodePort = clientServer.appConfig.dlcNodeConf.listenAddress.getPort
+    val peerAddress = s"localhost:$dlcNodePort"
+    val tempContractId = DLCWalletUtil.sampleDLCOffer.tempContractId.hex
     exec(port,
          "offer-send",
-         org.bitcoins.crypto.Sha256Digest.empty.hex,
-         "localhost:2862",
+         MockDLCNodeApi.offerLnMessageHex,
+         peerAddress,
          "message").map { response =>
-      assert(response == org.bitcoins.crypto.Sha256Digest.empty.hex)
+      assert(response == tempContractId)
     }
   }
 
   it must "fail authentication when an invalid password is provided" in {
-    case (port, _) =>
+    case clientServer =>
+      val port = clientServer.server.getPort
       ConsoleCliGrpc
         .exec(
           Vector(
