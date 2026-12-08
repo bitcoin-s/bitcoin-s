@@ -1,6 +1,10 @@
 package org.bitcoins.commons.util
 
-import org.apache.pekko.stream.{BoundedSourceQueue, QueueOfferResult}
+import org.apache.pekko.stream.{
+  BoundedSourceQueue,
+  QueueOfferResult,
+  StreamDetachedException
+}
 
 import scala.concurrent.Future
 
@@ -20,8 +24,11 @@ object SourceQueueUtil {
   /** Offers the element to the queue and converts the result into a Future.
     *
     *   - Enqueued: succeeds
-    *   - QueueClosed: succeeds, the stream was completed (e.g. during
-    *     shutdown), so there is nothing left to do with the element
+    *   - QueueClosed: fails with [[StreamDetachedException]], the stream was
+    *     completed (e.g. after stop()) so the element was not processed. This
+    *     matches what pekko 1.x's SourceQueueWithComplete did, so callers can
+    *     keep recovering on [[StreamDetachedException]] if a closed queue is
+    *     expected
     *   - Dropped: fails with [[QueueFullException]] so the element is never
     *     lost silently
     *   - Failure: fails with the stream's failure
@@ -33,8 +40,13 @@ object SourceQueueUtil {
       bufferSize: Int
   ): Future[Unit] = {
     queue.offer(elem) match {
-      case QueueOfferResult.Enqueued    => Future.unit
-      case QueueOfferResult.QueueClosed => Future.unit
+      case QueueOfferResult.Enqueued => Future.unit
+      case QueueOfferResult.QueueClosed =>
+        Future.failed(
+          new StreamDetachedException(
+            s"Queue=$queueName is closed, element was not enqueued"
+          )
+        )
       case QueueOfferResult.Dropped =>
         Future.failed(QueueFullException(queueName, bufferSize))
       case QueueOfferResult.Failure(ex) => Future.failed(ex)
