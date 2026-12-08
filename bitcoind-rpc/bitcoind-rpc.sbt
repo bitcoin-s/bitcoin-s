@@ -23,7 +23,7 @@ TaskKeys.downloadBitcoind := {
   }
 
   val versions =
-    List("31.1", "30.3", "29.4")
+    List("31.3", "30.5", "29.5")
 
   logger.debug(
     s"(Maybe) downloading Bitcoin Core binaries for versions: ${versions.mkString(",")}")
@@ -98,23 +98,23 @@ TaskKeys.downloadBitcoind := {
         val expectedHash =
           if (Properties.isLinux)
             Map(
-              "29.4" -> "e15bff6f6d21a315c4af25d2e8ae933a22bd51e924e0e90ab0474e1e11516331",
-              "30.3" -> "4753cd70416c629a2090503e8545a3c05e94a0f5037f8fb97b4c35c6e1afee0e",
-              "31.1" -> "b80d9c3e04da78fb6f0569685673418cf686fadba9042d926d13fb87ff503f9e"
+              "29.5" -> "09a6d539c32186efc1dbda8808a70be35b8f0b44632cb51c77181d6caa0bd791",
+              "30.5" -> "593de13690ea3ef15e7ac3a695cc60ca9c2d576a184aeec69c69f458c7707568",
+              "31.3" -> "864a06a5106e437a1b87b3c048cd7f14ee6140555262aae9d0e9e3b7bea87568"
             )
           else if (Properties.isMac)
             Map(
-            "29.4" -> ( if (isAarch64) "ab9d71a1fe9b32a284b3456fd62e209c7d5d08ddfa2534d048c3f6e610cdb37a" else "b2e13a7f4f430c52ca96a4fca8f041b0a23ea8ea97267357751cdd9de7606cf2"),
-              "30.3" -> (if (isAarch64) "c42480fd26dd0b12c984e8063a1879165c94525c475162deb3ea2c3054dd5c2c"
-              else "24897a2e40596df5e4206499935aac0fe045c58b3de3170ce92ebbb2ebc765a3"),
-              "31.1" -> (if (isAarch64) "16a097c09fbd7eb78b240ce1dae123663ea2e5e377cfd6a951e71e227e23cf2f"
-              else "bc506958d0f387c1ea770bdc7c7192a505fa645ff62cabcc7761fa7eb89e867e")
+            "29.5" -> ( if (isAarch64) "3bef18d92a297f1728ae893d13227539d9226132ac764467847e268280e643b3" else "ac42a4e8b8d6a983035a21982ce507ae5a1e3741beebfc58925bcf15146db529"),
+              "30.5" -> (if (isAarch64) "4c69d3519af2dafe94b695a8c128dd7756a8ded73799fae609085f2e4aeb5a9e"
+              else "02b315c0eac29b2a0e677d232579f5a49ba9b48c55d1c7e4266530223bb2f463"),
+              "31.3" -> (if (isAarch64) "f932dcdf49c8ec7620551c297ea273c2a67da696c9a06743905fe0372780b7a0"
+              else "8b1a32bc5aa1cf37ee12ee5417b367fd34c420aadcf934994aa96396adab6187")
             )
           else if (Properties.isWin)
             Map(
-              "29.4" -> "31e03b841bf2bbe711cf0179d3466678989fcbd46e5ef9bef957a20fa32e0e42",
-              "30.3" -> "5fa956b48c358148ff83c1338648d2b82e2e05e193e362ee2f8e76a59bc87c0f",
-              "31.1" -> "c99ef173471c58e6766d9eebd12e6c35349082eeed3939bc99eed58ef57db587"
+              "29.5" -> "814052442b6f688833b71829896c4c5a515a257651e174436b3c0dab3027898d",
+              "30.5" -> "e6434a42bbc353e8b23d5251aa6bee746e44ed9b792260bfad6108677313c3c0",
+              "31.3" -> "c6f1e81aa74ada6d0c1905dd1956d2dbe9a801d9fb41dcd05ace3c930c79f92f"
             )
           else sys.error(s"Unsupported OS: ${Properties.osName}")
 
