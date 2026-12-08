@@ -437,15 +437,15 @@ object BitcoindVersion
   val known: Vector[BitcoindVersion] = standard
 
   case object V29 extends BitcoindVersion {
-    override def toString: String = "v29.4"
+    override def toString: String = "v29.5"
   }
 
   case object V30 extends BitcoindVersion {
-    override def toString: String = "v30.3"
+    override def toString: String = "v30.5"
   }
 
   case object V31 extends BitcoindVersion {
-    override def toString: String = "v31.1"
+    override def toString: String = "v31.3"
   }
 
   case object Unknown extends BitcoindVersion {
