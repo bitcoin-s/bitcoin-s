@@ -453,7 +453,10 @@ object CommonSettings {
       "io.grpc.netty.shaded.io.netty.util" -> "com.oracle.svm.core.annotate",
       "io.grpc.netty.shaded.io.netty.util.internal.svm" -> "com.oracle.svm.core.annotate",
       "io.netty.util" -> "com.oracle.svm.core.annotate",
-      "io.netty.util.internal.svm" -> "com.oracle.svm.core.annotate"
+      "io.netty.util.internal.svm" -> "com.oracle.svm.core.annotate",
+      // newer shaded grpc netty references an optional certificate testing
+      // package that is not shipped in the shaded jar
+      "io.grpc.netty.shaded.io.netty.handler.ssl.util" -> "io.grpc.netty.shaded.io.netty.pkitesting"
     )
   }
 
