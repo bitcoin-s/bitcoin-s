@@ -162,41 +162,24 @@ case class AuditResult(
     received: Vector[ReceivedPayment]
 )
 
-case class NetworkFeesResult(
+/** Per-peer relay statistics returned by eclair's `relaystats` endpoint
+  * (replaces the `networkfees` and `channelstats` endpoints removed in eclair
+  * v0.14.0).
+  */
+case class RelayStats(
     remoteNodeId: NodeId,
-    channelId: FundedChannelId,
-    txId: DoubleSha256DigestBE,
-    fee: Satoshis,
-    txType: String,
-    timestamp: Instant // milliseconds
+    incomingPaymentCount: Int,
+    totalAmountIn: MilliSatoshis,
+    outgoingPaymentCount: Int,
+    totalAmountOut: MilliSatoshis,
+    relayFeeEarned: MilliSatoshis,
+    onChainTransactionsCount: Int,
+    onChainFeePaid: Satoshis,
+    liquidityFeeEarned: Satoshis,
+    liquidityFeePaid: Satoshis,
+    from: Instant,
+    to: Instant
 )
-
-case class ChannelStats(
-    channelId: FundedChannelId,
-    direction: ChannelStats.Direction,
-    avgPaymentAmount: Satoshis,
-    paymentCount: Long,
-    relayFee: Satoshis,
-    networkFee: Satoshis
-)
-
-object ChannelStats {
-  sealed trait Direction
-  case object In extends Direction
-  case object Out extends Direction
-
-  object Direction extends StringFactory[Direction] {
-
-    override def fromString(s: String): Direction =
-      if (s.toUpperCase == "IN") {
-        ChannelStats.In
-      } else if (s.toUpperCase == "OUT") {
-        ChannelStats.Out
-      } else {
-        throw new RuntimeException(s"Unknown payment direction: `$s`")
-      }
-  }
-}
 
 case class RealChannelId(status: String, realScid: ShortChannelId)
 
@@ -497,7 +480,31 @@ object WebSocketEvent {
       fundingTxFeeratePerKw: Option[SatoshisPerKW])
       extends WebSocketEvent
 
-  case class ChannelOpened(remoteNodeId: NodeId, channelId: FundedChannelId)
+  /** The funding transaction for a channel was created (replaces
+    * `channel-opened`, removed in eclair v0.14.0)
+    */
+  case class ChannelFundingCreated(
+      remoteNodeId: NodeId,
+      channelId: FundedChannelId,
+      fundingTxId: DoubleSha256DigestBE,
+      fundingTxIndex: Long)
+      extends WebSocketEvent
+
+  /** The funding transaction for a channel confirmed */
+  case class ChannelConfirmed(
+      remoteNodeId: NodeId,
+      channelId: FundedChannelId,
+      fundingTxId: DoubleSha256DigestBE,
+      fundingTxIndex: Long,
+      blockHeight: Long)
+      extends WebSocketEvent
+
+  /** The channel is ready to send and receive payments */
+  case class ChannelReady(
+      remoteNodeId: NodeId,
+      channelId: FundedChannelId,
+      fundingTxId: DoubleSha256DigestBE,
+      fundingTxIndex: Long)
       extends WebSocketEvent
 
   case class ChannelClosed(channelId: FundedChannelId, closingType: String)

@@ -5,7 +5,7 @@ title: Eclair
 
 This is a RPC client for [Eclair](https://github.com/acinq/eclair). It assumes that a bitcoind instance is running.
 
-Currently this RPC client is written for [v0.10.0](https://github.com/ACINQ/eclair/releases/tag/v0.10.0) version of Eclair.
+Currently this RPC client is written for [v0.14.7](https://github.com/ACINQ/eclair/releases/tag/v0.14.7) version of Eclair.
 
 ## Configuration of Eclair
 
@@ -16,12 +16,12 @@ You can find the configuration we use for our testing infrastrture for eclair [h
 
 ## Starting Eclair
 
-You need to download the jar from the [eclair's github](https://github.com/ACINQ/eclair/releases/tag/v0.5.0).
+You need to download the jar from the [eclair's github](https://github.com/ACINQ/eclair/releases/tag/v0.14.7).
 
-To run Eclair by unzipping the `eclair-node-0.10.0-a63d2c2-bin.zip` and then running
+To run Eclair by unzipping the `eclair-node-0.14.7-aac91c0-bin.zip` and then running
 
 ```bash
-$ ./eclair-node-0.5.0-ac08560/bin/eclair-node.sh
+$ ./eclair-node-0.14.7-aac91c0/bin/eclair-node.sh
 ```
 
 If you wish to start Eclair from the RPC client, you can do one of the following:
@@ -47,7 +47,7 @@ implicit val system: ActorSystem = ActorSystem(s"eclair-rpc-${System.currentTime
 implicit val ec: ExecutionContext = system.dispatcher
 
 val datadirPath = Paths.get("path", "to", "datadir")
-val binaryPath = Paths.get("path", "to", "eclair-node-0.10.0-a63d2c2", "bin", "eclair-node.sh")
+val binaryPath = Paths.get("path", "to", "eclair-node-0.14.7-aac91c0", "bin", "eclair-node.sh")
 val instance = EclairInstanceLocal.fromDatadir(datadirPath.toFile, logbackXml = None, proxyParams = None)
 val client = new EclairRpcClient(instance, Some(binaryPath.toFile))
 

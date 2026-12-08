@@ -40,7 +40,7 @@ TaskKeys.downloadLnd := {
     Files.createDirectories(binaryDir)
   }
 
-  val version = "0.20.1-beta"
+  val version = "0.21.8-beta"
 
   val (platform, suffix) =
     if (Properties.isLinux) ("linux-amd64", "tar.gz")
@@ -75,13 +75,13 @@ TaskKeys.downloadLnd := {
 
     val expectedHash =
       if (Properties.isLinux)
-        "e01f755ba18e45a7b20f9fd645a328a250aae241e23b8c1eca06efeb2974570a"
+        "4910a14801e10164ca2ea67f5935e2486874331d56bbd0638a68c6158a8e82c9"
       else if (Properties.isMac && System.getProperty("os.arch") == "aarch64")
-        "c6e85d512c218d24913f9abd7b74d700d325e47f5ddc1aee671016025a7841fe"
+        "7285680ddda27e6c640b4608d2ec089a1690ba6fd2cafa98e2a0964c4f0b2024"
       else if (Properties.isMac)
-        "0e0a68086a862ecf88145cf8adf62845d1c37a78a3fb5233e58490cf40ddc006"
+        "8074ff97f4f6ff3a8ec9c7b48300ccad9c7a0c7000f1924816b4ca9aec2fa952"
       else if (Properties.isWin)
-        "9aa0327ff302b1ce7e3d4079c0f1a5d01d26238339158be098b8b4a2b30d0bef"
+        "5da4ec92aa9aaa5a1ff8a48e11866dcc8b5e470c87576c34594bc08890e0e785"
       else sys.error(s"Unsupported OS: ${Properties.osName}")
 
     val success = hash.equalsIgnoreCase(expectedHash)

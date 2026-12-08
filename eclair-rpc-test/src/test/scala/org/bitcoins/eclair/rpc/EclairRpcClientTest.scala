@@ -126,6 +126,15 @@ class EclairRpcClientTest extends BitcoinSAsyncTest {
     }
   }
 
+  /** eclair v0.14.4+ hides the cause of API errors from clients (it only logs
+    * it) and returns a generic message, so treat that like "route not found"
+    * while waiting for gossip to propagate.
+    */
+  private def isRouteNotFound(err: RuntimeException): Boolean = {
+    val msg = Option(err.getMessage).getOrElse("")
+    msg.contains("route not found") || msg.contains("API call failed")
+  }
+
   behavior of "EclairRpcClient"
 
   it must "have our EclairRpcClient work with .hashCode() and equals" in {
@@ -179,8 +188,7 @@ class EclairRpcClientTest extends BitcoinSAsyncTest {
       } yield {
         routes.head.asInstanceOf[NodeRoute].nodeIds.size == 4
       }).recover {
-        case err: RuntimeException
-            if err.getMessage.contains("route not found") =>
+        case err: RuntimeException if isRouteNotFound(err) =>
           false
       }
     }
@@ -198,8 +206,7 @@ class EclairRpcClientTest extends BitcoinSAsyncTest {
           firstClientF.flatMap(_.findRoute(info.nodeId, MilliSatoshis(100))))
         .map(route => route.head.asInstanceOf[NodeRoute].nodeIds.length == 4)
         .recover {
-          case err: RuntimeException
-              if err.getMessage.contains("route not found") =>
+          case err: RuntimeException if isRouteNotFound(err) =>
             false
         }
     }
@@ -1211,28 +1218,23 @@ class EclairRpcClientTest extends BitcoinSAsyncTest {
     for {
       c <- clientF
       channels <- c.channels()
-      _ <- c.forceClose(channels.head.channelId)
-      channel <- c.channel(channels.head.channelId)
+      // eclair v0.14+ also lists closed channels, so pick an open one
+      open = channels.find(_.state == ChannelState.NORMAL).get
+      _ <- c.forceClose(open.channelId)
+      channel <- c.channel(open.channelId)
     } yield {
       assert(channel.state == ChannelState.CLOSING)
     }
   }
 
-  it should "get channel stats" in {
+  it should "get relay stats" in {
     for {
       c <- clientF
-      res <- c.channelStats()
+      res <- c.relayStats(from = None, to = None)
     } yield {
+      // the fixture opened channels, so there are on-chain fees to report
       assert(res.nonEmpty)
-    }
-  }
-
-  it should "get network fees" in {
-    for {
-      c <- clientF
-      res <- c.networkFees(from = None, to = None)
-    } yield {
-      assert(res.nonEmpty)
+      assert(res.exists(_.onChainTransactionsCount > 0))
     }
   }
 

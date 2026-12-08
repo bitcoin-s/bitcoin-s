@@ -360,6 +360,19 @@ object Features {
     override val mandatory: Int = 36
   }
 
+  case object Splicing extends Feature with InitFeature with NodeFeature {
+    override val rfcName: String = "option_splice"
+    override val mandatory: Int = 62
+  }
+
+  case object SimpleTaprootChannels
+      extends Feature
+      with InitFeature
+      with NodeFeature {
+    override val rfcName: String = "option_simple_taproot"
+    override val mandatory: Int = 80
+  }
+
   val knownFeatures: Set[Feature] = Set(
     DataLossProtect,
     InitialRoutingSync,
@@ -386,7 +399,9 @@ object Features {
     AsyncPaymentPrototype,
     Quiesce,
     SimpleClose,
-    AttributionData
+    AttributionData,
+    Splicing,
+    SimpleTaprootChannels
   )
 
   // Features may depend on other features, as specified in Bolt 9.

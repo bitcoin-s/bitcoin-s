@@ -9,8 +9,10 @@ import org.bitcoins.commons.jsonmodels.bitcoind.*
 import org.bitcoins.commons.jsonmodels.clightning.CLightningJsonModels.*
 import org.bitcoins.commons.jsonmodels.eclair.WebSocketEvent.{
   ChannelClosed,
+  ChannelConfirmed,
   ChannelCreated,
-  ChannelOpened,
+  ChannelFundingCreated,
+  ChannelReady,
   ChannelStateChange
 }
 import org.bitcoins.commons.jsonmodels.eclair.*
@@ -1009,7 +1011,10 @@ object JsonReaders {
       for {
         activatedObj <- (jsValue \ "activated")
           .validate[Map[String, FeatureSupport]]
-        unknown <- (jsValue \ "unknown").validate[Set[UnknownFeature]]
+        // eclair v0.14 omits `unknown` when there are none
+        unknown <- (jsValue \ "unknown")
+          .validateOpt[Set[UnknownFeature]]
+          .map(_.getOrElse(Set.empty[UnknownFeature]))
       } yield {
         val activated = activatedObj.toSeq.map(x =>
           ActivatedFeature(featuresByName.apply(x._1), x._2))
@@ -1150,15 +1155,25 @@ object JsonReaders {
       nodeId <- (jsValue \ "nodeId").validate[NodeId]
       channelId <- (jsValue \ "channelId").validate[FundedChannelId]
       state <- (jsValue \ "state").validate[ChannelState]
-      active <- (jsValue \ "data" \ "commitments" \ "active")
-        .validate[Vector[JsObject]]
-      remoteMsat <-
-        (active.head \ "localCommit" \ "spec" \ "toRemote")
-          .validate[MilliSatoshis]
-      localMsat <-
-        (active.head \ "localCommit" \ "spec" \ "toLocal")
-          .validate[MilliSatoshis]
-
+      data = jsValue \ "data"
+      activeOpt <- (data \ "commitments" \ "active")
+        .validateOpt[Vector[JsObject]]
+      (localMsat, remoteMsat) <- activeOpt match {
+        case Some(active) =>
+          for {
+            remote <- (active.head \ "localCommit" \ "spec" \ "toRemote")
+              .validate[MilliSatoshis]
+            local <- (active.head \ "localCommit" \ "spec" \ "toLocal")
+              .validate[MilliSatoshis]
+          } yield (local, remote)
+        case None =>
+          // eclair v0.14+ reports closed channels as a DATA_CLOSED summary
+          // without commitments, carrying the final balances directly
+          for {
+            local <- (data \ "localBalance").validate[MilliSatoshis]
+            remote <- (data \ "remoteBalance").validate[MilliSatoshis]
+          } yield (local, remote)
+      }
     } yield BaseChannelInfo(
       nodeId = nodeId,
       channelId = channelId,
@@ -1481,110 +1496,179 @@ object JsonReaders {
         JsError(s"Invalid type on refund invoice: $bad, expected JsString")
     }
 
+  /** An incoming HTLC of a received or relayed payment, as serialized by eclair
+    * v0.14+: `{channelId, remoteNodeId, amount, receivedAt}`
+    */
+  private case class EclairIncomingPart(
+      channelId: FundedChannelId,
+      amount: MilliSatoshis,
+      receivedAt: RelayTimestamp)
+
+  /** An outgoing HTLC of a relayed payment, as serialized by eclair v0.14+:
+    * `{channelId, remoteNodeId, amount, settledAt}`
+    */
+  private case class EclairOutgoingPart(
+      channelId: FundedChannelId,
+      amount: MilliSatoshis,
+      settledAt: RelayTimestamp)
+
+  implicit private val eclairIncomingPartReads: Reads[EclairIncomingPart] =
+    Reads { js =>
+      for {
+        channelId <- (js \ "channelId").validate[FundedChannelId]
+        amount <- (js \ "amount").validate[MilliSatoshis]
+        receivedAt <- (js \ "receivedAt").validate[RelayTimestamp]
+      } yield EclairIncomingPart(channelId, amount, receivedAt)
+    }
+
+  implicit private val eclairOutgoingPartReads: Reads[EclairOutgoingPart] =
+    Reads { js =>
+      for {
+        channelId <- (js \ "channelId").validate[FundedChannelId]
+        amount <- (js \ "amount").validate[MilliSatoshis]
+        settledAt <- (js \ "settledAt").validate[RelayTimestamp]
+      } yield EclairOutgoingPart(channelId, amount, settledAt)
+    }
+
+  /** eclair serializes timestamps as `{"iso": ..., "unix": <seconds>}` */
+  private def eclairTimestamp(js: JsLookupResult): JsResult[Instant] =
+    (js \ "unix").validate[Instant](using instantReadsSeconds)
+
+  /** The parts of a relayed payment (eclair v0.14+ `incoming`/`outgoing`
+    * lists), flattened to the single from/to channel bitcoin-s models
+    */
+  private case class EclairRelay(
+      amountIn: MilliSatoshis,
+      amountOut: MilliSatoshis,
+      paymentHash: Sha256Digest,
+      fromChannelId: FundedChannelId,
+      toChannelId: FundedChannelId,
+      receivedAt: RelayTimestamp,
+      settledAt: RelayTimestamp)
+
+  private val eclairRelayReads: Reads[EclairRelay] = Reads { js =>
+    for {
+      paymentHash <- (js \ "paymentHash").validate[Sha256Digest]
+      incoming <- (js \ "incoming").validate[Vector[EclairIncomingPart]]
+      outgoing <- (js \ "outgoing").validate[Vector[EclairOutgoingPart]]
+      relay <-
+        if (incoming.isEmpty || outgoing.isEmpty)
+          JsError(s"relayed payment must have incoming and outgoing parts")
+        else
+          JsSuccess(
+            EclairRelay(
+              amountIn = incoming.map(_.amount).reduce(_ + _),
+              amountOut = outgoing.map(_.amount).reduce(_ + _),
+              paymentHash = paymentHash,
+              fromChannelId = incoming.head.channelId,
+              toChannelId = outgoing.head.channelId,
+              receivedAt = incoming.map(_.receivedAt).minBy(_.unix),
+              settledAt = outgoing.map(_.settledAt).maxBy(_.unix)
+            ))
+    } yield relay
+  }
+
   implicit val receivedPaymentPartReads: Reads[ReceivedPayment.Part] = Reads {
     js =>
       for {
         amount <- (js \ "amount").validate[MilliSatoshis]
-        fromChannelId <- (js \ "fromChannelId").validate[FundedChannelId]
-        timestamp <- (js \ "timestamp" \ "unix")
-          .validate[Instant](using instantReadsMilliseconds)
+        fromChannelId <- (js \ "channelId").validate[FundedChannelId]
+        timestamp <- eclairTimestamp(js \ "receivedAt")
       } yield ReceivedPayment.Part(amount, fromChannelId, timestamp)
   }
 
   implicit val receivedPaymentReads: Reads[ReceivedPayment] =
     Json.reads[ReceivedPayment]
 
+  // eclair v0.14+ payment part: {id, channelId, nextNodeId, amountWithFees,
+  // fees, route, startedAt, settledAt}. `amount` is what the recipient got.
   implicit val sentPaymentPartReads: Reads[SentPayment.Part] = Reads { js =>
     for {
       id <- (js \ "id").validate[PaymentId]
-      amount <- (js \ "amount").validate[MilliSatoshis]
-      feesPaid <- (js \ "feesPaid").validate[MilliSatoshis]
-      toChannelId <- (js \ "toChannelId").validate[FundedChannelId]
-      timestamp <- (js \ "timestamp" \ "unix")
-        .validate[Instant](using instantReadsMilliseconds)
-    } yield SentPayment.Part(id, amount, feesPaid, toChannelId, timestamp)
+      amountWithFees <- (js \ "amountWithFees").validate[MilliSatoshis]
+      fees <- (js \ "fees").validate[MilliSatoshis]
+      toChannelId <- (js \ "channelId").validate[FundedChannelId]
+      timestamp <- eclairTimestamp(js \ "settledAt")
+    } yield SentPayment.Part(id,
+                             amountWithFees - fees,
+                             fees,
+                             toChannelId,
+                             timestamp)
   }
 
   implicit val sentPaymentReads: Reads[SentPayment] = Json.reads[SentPayment]
 
   implicit val relayedPaymentReads: Reads[RelayedPayment] = Reads { js =>
-    for {
-      amountIn <- (js \ "amountIn").validate[MilliSatoshis]
-      amountOut <- (js \ "amountOut").validate[MilliSatoshis]
-      paymentHash <- (js \ "paymentHash").validate[Sha256Digest]
-      fromChannelId <- (js \ "fromChannelId").validate[FundedChannelId]
-      toChannelId <- (js \ "toChannelId").validate[FundedChannelId]
-      receivedAt <- (js \ "receivedAt").validate[RelayTimestamp]
-      settledAt <- (js \ "settledAt").validate[RelayTimestamp]
-    } yield RelayedPayment(
-      amountIn,
-      amountOut,
-      paymentHash,
-      fromChannelId,
-      toChannelId,
-      receivedAt,
-      settledAt
-    )
+    js.validate[EclairRelay](using eclairRelayReads).map { r =>
+      RelayedPayment(
+        r.amountIn,
+        r.amountOut,
+        r.paymentHash,
+        r.fromChannelId,
+        r.toChannelId,
+        r.receivedAt,
+        r.settledAt
+      )
+    }
   }
   implicit val auditResultReads: Reads[AuditResult] = Json.reads[AuditResult]
 
-  implicit val networkFeesResultReads: Reads[NetworkFeesResult] = Reads { js =>
+  implicit val relayStatsReads: Reads[RelayStats] = Reads { js =>
     for {
       remoteNodeId <- (js \ "remoteNodeId").validate[NodeId]
-      channelId <- (js \ "channelId").validate[FundedChannelId]
-      txId <- (js \ "txId").validate[DoubleSha256DigestBE]
-      fee <- (js \ "fee").validate[Satoshis]
-      txType <- (js \ "txType").validate[String]
-      timestamp <- (js \ "timestamp" \ "unix")
-        .validate[Instant](using instantReadsMilliseconds)
-    } yield NetworkFeesResult(
-      remoteNodeId,
-      channelId,
-      txId,
-      fee,
-      txType,
-      timestamp
+      incomingPaymentCount <- (js \ "incomingPaymentCount").validate[Int]
+      totalAmountIn <- (js \ "totalAmountIn").validate[MilliSatoshis]
+      outgoingPaymentCount <- (js \ "outgoingPaymentCount").validate[Int]
+      totalAmountOut <- (js \ "totalAmountOut").validate[MilliSatoshis]
+      relayFeeEarned <- (js \ "relayFeeEarned").validate[MilliSatoshis]
+      onChainTransactionsCount <- (js \ "onChainTransactionsCount")
+        .validate[Int]
+      onChainFeePaid <- (js \ "onChainFeePaid").validate[Satoshis]
+      liquidityFeeEarned <- (js \ "liquidityFeeEarned").validate[Satoshis]
+      liquidityFeePaid <- (js \ "liquidityFeePaid").validate[Satoshis]
+      // eclair serializes timestamps as {"iso": ..., "unix": <seconds>}
+      from <- (js \ "from" \ "unix")
+        .validate[Instant](using instantReadsSeconds)
+      to <- (js \ "to" \ "unix").validate[Instant](using instantReadsSeconds)
+    } yield RelayStats(
+      remoteNodeId = remoteNodeId,
+      incomingPaymentCount = incomingPaymentCount,
+      totalAmountIn = totalAmountIn,
+      outgoingPaymentCount = outgoingPaymentCount,
+      totalAmountOut = totalAmountOut,
+      relayFeeEarned = relayFeeEarned,
+      onChainTransactionsCount = onChainTransactionsCount,
+      onChainFeePaid = onChainFeePaid,
+      liquidityFeeEarned = liquidityFeeEarned,
+      liquidityFeePaid = liquidityFeePaid,
+      from = from,
+      to = to
     )
   }
-
-  implicit val channelStatsDirectionReads: Reads[ChannelStats.Direction] =
-    Reads { json =>
-      SerializerUtil.processJsString(ChannelStats.Direction.fromString)(json)
-    }
-
-  implicit val channelStatsReads: Reads[ChannelStats] =
-    Json.reads[ChannelStats]
 
   implicit val usableBalancesResultReads: Reads[UsableBalancesResult] =
     Json.reads[UsableBalancesResult]
 
   implicit val paymentRelayedEventReads: Reads[WebSocketEvent.PaymentRelayed] =
     Reads { js =>
-      for {
-        amountIn <- (js \ "amountIn").validate[MilliSatoshis]
-        amountOut <- (js \ "amountOut").validate[MilliSatoshis]
-        paymentHash <- (js \ "paymentHash").validate[Sha256Digest]
-        fromChannelId <- (js \ "fromChannelId").validate[FundedChannelId]
-        toChannelId <- (js \ "toChannelId").validate[FundedChannelId]
-        timestamp <- (js \ "timestamp" \ "unix")
-          .validate[Instant](using instantReadsMilliseconds)
-      } yield WebSocketEvent.PaymentRelayed(
-        amountIn,
-        amountOut,
-        paymentHash,
-        fromChannelId,
-        toChannelId,
-        timestamp
-      )
+      js.validate[EclairRelay](using eclairRelayReads).map { r =>
+        WebSocketEvent.PaymentRelayed(
+          r.amountIn,
+          r.amountOut,
+          r.paymentHash,
+          r.fromChannelId,
+          r.toChannelId,
+          Instant.ofEpochSecond(r.settledAt.unix)
+        )
+      }
     }
 
   implicit val paymentReceivedEventPartReads
       : Reads[WebSocketEvent.PaymentReceived.Part] = Reads { js =>
     for {
       amount <- (js \ "amount").validate[MilliSatoshis]
-      fromChannelId <- (js \ "fromChannelId").validate[FundedChannelId]
-      timestamp <- (js \ "timestamp" \ "unix")
-        .validate[Instant](using instantReadsMilliseconds)
+      fromChannelId <- (js \ "channelId").validate[FundedChannelId]
+      timestamp <- eclairTimestamp(js \ "receivedAt")
     } yield WebSocketEvent.PaymentReceived.Part(
       amount,
       fromChannelId,
@@ -1607,8 +1691,7 @@ object JsonReaders {
         id <- (js \ "id").validate[PaymentId]
         paymentHash <- (js \ "paymentHash").validate[Sha256Digest]
         failures <- (js \ "failures").validate[Vector[JsObject]]
-        timestamp <- (js \ "timestamp" \ "unix")
-          .validate[Instant](using instantReadsMilliseconds)
+        timestamp <- eclairTimestamp(js \ "settledAt")
       } yield WebSocketEvent.PaymentFailed(
         id,
         paymentHash,
@@ -1621,15 +1704,14 @@ object JsonReaders {
       : Reads[WebSocketEvent.PaymentSent.Part] = Reads { js =>
     for {
       id <- (js \ "id").validate[PaymentId]
-      amount <- (js \ "amount").validate[MilliSatoshis]
-      feesPaid <- (js \ "feesPaid").validate[MilliSatoshis]
-      toChannelId <- (js \ "toChannelId").validate[FundedChannelId]
-      timestamp <- (js \ "timestamp" \ "unix")
-        .validate[Instant](using instantReadsMilliseconds)
+      amountWithFees <- (js \ "amountWithFees").validate[MilliSatoshis]
+      fees <- (js \ "fees").validate[MilliSatoshis]
+      toChannelId <- (js \ "channelId").validate[FundedChannelId]
+      timestamp <- eclairTimestamp(js \ "settledAt")
     } yield WebSocketEvent.PaymentSent.Part(
       id,
-      amount,
-      feesPaid,
+      amountWithFees - fees,
+      fees,
       toChannelId,
       timestamp
     )
@@ -1677,8 +1759,16 @@ object JsonReaders {
     Json.reads[ChannelClosed]
   }
 
-  implicit val channelOpenReads: Reads[ChannelOpened] = {
-    Json.reads[ChannelOpened]
+  implicit val channelFundingCreatedReads: Reads[ChannelFundingCreated] = {
+    Json.reads[ChannelFundingCreated]
+  }
+
+  implicit val channelConfirmedReads: Reads[ChannelConfirmed] = {
+    Json.reads[ChannelConfirmed]
+  }
+
+  implicit val channelReadyReads: Reads[ChannelReady] = {
+    Json.reads[ChannelReady]
   }
 
   implicit val webSocketEventReads: Reads[WebSocketEvent] =
@@ -1698,8 +1788,12 @@ object JsonReaders {
             js.validate[WebSocketEvent.ChannelStateChange]
           case "channel-created" =>
             js.validate[WebSocketEvent.ChannelCreated]
-          case "channel-opened" =>
-            js.validate[WebSocketEvent.ChannelOpened]
+          case "channel-funding-created" =>
+            js.validate[WebSocketEvent.ChannelFundingCreated]
+          case "channel-confirmed" =>
+            js.validate[WebSocketEvent.ChannelConfirmed]
+          case "channel-ready" =>
+            js.validate[WebSocketEvent.ChannelReady]
           case "channel-closed" =>
             js.validate[WebSocketEvent.ChannelClosed]
         }

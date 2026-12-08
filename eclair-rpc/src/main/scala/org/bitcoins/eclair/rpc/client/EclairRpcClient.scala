@@ -627,16 +627,12 @@ class EclairRpcClient(
     )
   }
 
-  override def channelStats(): Future[Vector[ChannelStats]] = {
-    eclairCall[Vector[ChannelStats]]("channelstats")
-  }
-
-  override def networkFees(
+  override def relayStats(
       from: Option[FiniteDuration],
       to: Option[FiniteDuration]
-  ): Future[Vector[NetworkFeesResult]] = {
-    eclairCall[Vector[NetworkFeesResult]](
-      "networkfees",
+  ): Future[Vector[RelayStats]] = {
+    eclairCall[Vector[RelayStats]](
+      "relaystats",
       Seq(
         from.map(x => "from" -> x.toSeconds.toString),
         to.map(x => "to" -> x.toSeconds.toString)
@@ -1090,15 +1086,15 @@ object EclairRpcClient {
   ) = new EclairRpcClient(instance, binary)
 
   /** The current commit we support of Eclair */
-  private[bitcoins] val commit = "992ec8c"
+  private[bitcoins] val commit = "aac91c0"
 
   /** The current version we support of Eclair */
-  private[bitcoins] val version = "0.13.0"
+  private[bitcoins] val version = "0.14.7"
 
   /** The bitcoind version that eclair is officially tested & supported with by
     * ACINQ
     * @see
-    *   https://github.com/ACINQ/eclair/releases/tag/v0.13.0
+    *   https://github.com/ACINQ/eclair/releases/tag/v0.14.7
     */
-  val bitcoindV: BitcoindVersion = BitcoindVersion.V29
+  val bitcoindV: BitcoindVersion = BitcoindVersion.V31
 }
