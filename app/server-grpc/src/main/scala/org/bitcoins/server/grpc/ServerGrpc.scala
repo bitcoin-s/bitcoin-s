@@ -80,6 +80,7 @@ class ServerGrpc(
       )
     }
   }
+  def getPort: Int = port
   private val commonImpl = new CommonGrpcRoutes(datadir)
   private val chainImpl =
     new ChainGrpcRoutes(chainApi, network, startedTorConfigF)
@@ -182,14 +183,19 @@ class ServerGrpc(
   }
 
   override def stop(): Future[Unit] = {
+    val dlcNodeStopF = dlcNodeF.flatMap(_.stop())
     bindingOpt.get() match {
       case Some(binding) =>
-        binding
+        val bindingStopF = binding
           .unbind()
           .map { _ =>
             bindingOpt.set(None)
           }
-      case None => Future.unit
+        for {
+          _ <- dlcNodeStopF
+          _ <- bindingStopF
+        } yield ()
+      case None => dlcNodeStopF
     }
   }
 }
