@@ -63,8 +63,6 @@ trait EclairApi {
 
   def channel(id: ChannelId): Future[ChannelResult]
 
-  def channelStats(): Future[Vector[ChannelStats]]
-
   def connect(nodeURI: NodeUri): Future[Unit]
 
   def connect(nodeId: NodeId, host: String, port: Int): Future[Unit]
@@ -129,10 +127,14 @@ trait EclairApi {
     */
   def network: LnParams
 
-  def networkFees(
+  /** Per-peer relay statistics (payments relayed, fees earned, on-chain fees
+    * paid). Replaces `networkFees` and `channelStats`, whose endpoints were
+    * removed in eclair v0.14.0.
+    */
+  def relayStats(
       from: Option[FiniteDuration],
       to: Option[FiniteDuration]
-  ): Future[Vector[NetworkFeesResult]]
+  ): Future[Vector[RelayStats]]
 
   def nodeId(): Future[NodeId] = {
     getNodeURI.map(_.nodeId)

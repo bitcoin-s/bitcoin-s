@@ -21,8 +21,8 @@ TaskKeys.downloadEclair := {
     Files.createDirectories(binaryDir)
   }
 
-  val version = "0.13.0"
-  val commit = "992ec8c"
+  val version = "0.14.7"
+  val commit = "aac91c0"
 
   logger.debug(s"(Maybe) downloading Eclair binaries for version: $version")
 
@@ -51,7 +51,7 @@ TaskKeys.downloadEclair := {
         .map("%02x" format _)
         .mkString
       val expectedHash =
-        "9afe52212eea20e463bacbbf2975da0d0448b4d3a8f1f8f2097eb418658d4efc"
+        "c193f06d772c42f5cff377497edbcaa3d7a78d6ecb8be24946fb5e0901a1adf9"
       val success = hash.equalsIgnoreCase(expectedHash)
       if (success) {
         logger.info(s"Download complete and verified, unzipping result")
