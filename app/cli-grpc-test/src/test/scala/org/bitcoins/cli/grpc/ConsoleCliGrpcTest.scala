@@ -3,7 +3,11 @@ package org.bitcoins.cli.grpc
 import io.grpc.{Status, StatusRuntimeException}
 import org.bitcoins.core.util.EnvUtil
 import org.bitcoins.commons.jsonmodels.BitcoinSServerInfo
-import org.bitcoins.crypto.DoubleSha256DigestBE
+import org.bitcoins.core.config.RegTest
+import org.bitcoins.core.hd.HDPurpose
+import org.bitcoins.core.protocol.BitcoinAddress
+import org.bitcoins.core.protocol.script.P2WPKHWitnessSPKV0
+import org.bitcoins.crypto.{DoubleSha256DigestBE, ECPublicKey}
 import org.bitcoins.server.grpc.CommonRoutesClient
 import org.bitcoins.testkit.dlc.MockDLCNodeApi
 import org.bitcoins.testkit.fixtures.ServerGrpcFixture
@@ -155,6 +159,102 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
     }
   }
 
+  it must "execute isempty" in { case clientServer =>
+    val port = clientServer.server.getPort
+    exec(port, "isempty").map { response =>
+      assert(response == "true")
+    }
+  }
+
+  it must "execute getbalance" in { case clientServer =>
+    val port = clientServer.server.getPort
+    exec(port, "getbalance").map { response =>
+      assert(response == "0")
+    }
+  }
+
+  it must "execute getconfirmedbalance" in { case clientServer =>
+    val port = clientServer.server.getPort
+    exec(port, "getconfirmedbalance").map { response =>
+      assert(response == "0")
+    }
+  }
+
+  it must "execute getunconfirmedbalance" in { case clientServer =>
+    val port = clientServer.server.getPort
+    exec(port, "getunconfirmedbalance").map { response =>
+      assert(response == "0")
+    }
+  }
+
+  it must "execute getbalances" in { case clientServer =>
+    val port = clientServer.server.getPort
+    exec(port, "getbalances").map { response =>
+      val json = ujson.read(response)
+      assert(json("confirmed").num == 0)
+      assert(json("unconfirmed").num == 0)
+      assert(json("reserved").num == 0)
+      assert(json("total").num == 0)
+    }
+  }
+
+  it must "execute getutxos" in { case clientServer =>
+    val port = clientServer.server.getPort
+    exec(port, "getutxos").map { response =>
+      assert(response == "[]")
+    }
+  }
+
+  it must "execute getreservedutxos" in { case clientServer =>
+    val port = clientServer.server.getPort
+    exec(port, "getreservedutxos").map { response =>
+      assert(response == "[]")
+    }
+  }
+
+  it must "execute getaddresses" in { case clientServer =>
+    val port = clientServer.server.getPort
+    exec(port, "getaddresses").map { response =>
+      assert(response == "[]")
+    }
+  }
+
+  it must "execute getspentaddresses" in { case clientServer =>
+    val port = clientServer.server.getPort
+    exec(port, "getspentaddresses").map { response =>
+      assert(response == "[]")
+    }
+  }
+
+  it must "execute getfundedaddresses" in { case clientServer =>
+    val port = clientServer.server.getPort
+    exec(port, "getfundedaddresses").map { response =>
+      assert(response == "[]")
+    }
+  }
+
+  it must "execute getunusedaddresses" in { case clientServer =>
+    val port = clientServer.server.getPort
+    exec(port, "getunusedaddresses").map { response =>
+      assert(response == "[]")
+    }
+  }
+
+  it must "execute getaccounts" in { case clientServer =>
+    val port = clientServer.server.getPort
+    exec(port, "getaccounts").map { response =>
+      val accounts = ujson.read(response).arr
+      assert(accounts.nonEmpty)
+    }
+  }
+
+  it must "execute getaddresslabels" in { case clientServer =>
+    val port = clientServer.server.getPort
+    exec(port, "getaddresslabels").map { response =>
+      assert(response == "[]")
+    }
+  }
+
   it must "execute getdlchostaddress" in { case clientServer =>
     val port = clientServer.server.getPort
     for {
@@ -232,6 +332,179 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
                        peerAddress,
                        "message")
     } yield assert(response == tempContractId)
+  }
+
+  it must "execute walletinfo" in { case clientServer =>
+    val port = clientServer.server.getPort
+    exec(port, "walletinfo").map { response =>
+      val json = ujson.read(response)
+      assert(json.obj.contains("walletName"))
+      assert(json.obj.contains("rootXpub"))
+      assert(json.obj.contains("xpub"))
+      assert(json.obj.contains("hdAccount"))
+      assert(json.obj.contains("height"))
+      assert(json.obj.contains("blockHash"))
+    }
+  }
+
+  it must "execute getnewaddress" in { case clientServer =>
+    val port = clientServer.server.getPort
+    exec(port, "getnewaddress").map { response =>
+      assert(response.nonEmpty)
+    }
+  }
+
+  it must "execute getnewaddress with label" in { case clientServer =>
+    val port = clientServer.server.getPort
+    exec(port, "getnewaddress", "--label", "test-label").map { response =>
+      assert(response.nonEmpty)
+    }
+  }
+
+  it must "execute gettransaction for unknown txid" in { case clientServer =>
+    val port = clientServer.server.getPort
+    val zeroTxId = "0" * 64
+    exec(port, "gettransaction", zeroTxId).map { response =>
+      assert(response == "null")
+    }
+  }
+
+  it must "execute getaddresstags returns empty for fresh address" in {
+    case clientServer =>
+      val port = clientServer.server.getPort
+      for {
+        addrResponse <- exec(port, "getnewaddress")
+        tagsResponse <- exec(port, "getaddresstags", addrResponse)
+      } yield {
+        assert(tagsResponse == "[]")
+      }
+  }
+
+  it must "execute getaddresslabel returns empty for fresh address" in {
+    case clientServer =>
+      val port = clientServer.server.getPort
+      for {
+        addrResponse <- exec(port, "getnewaddress")
+        labelResponse <- exec(port, "getaddresslabel", addrResponse)
+      } yield {
+        assert(labelResponse == "[]")
+      }
+  }
+
+  it must "execute labeladdress then getaddresstags" in { case clientServer =>
+    val port = clientServer.server.getPort
+    val label = "my-test-label"
+    for {
+      addrResponse <- exec(port, "getnewaddress")
+      labelResult <- exec(port, "labeladdress", addrResponse, label)
+      tagsResponse <- exec(port, "getaddresstags", addrResponse)
+    } yield {
+      assert(labelResult.contains(label))
+      val tags = ujson.read(tagsResponse).arr.map(_.str)
+      assert(tags.contains(label))
+    }
+  }
+
+  it must "execute labeladdress then getaddresslabel" in { case clientServer =>
+    val port = clientServer.server.getPort
+    val label = "label-for-label-test"
+    for {
+      addrResponse <- exec(port, "getnewaddress")
+      _ <- exec(port, "labeladdress", addrResponse, label)
+      labelResponse <- exec(port, "getaddresslabel", addrResponse)
+    } yield {
+      val labels = ujson.read(labelResponse).arr.map(_.str)
+      assert(labels.contains(label))
+    }
+  }
+
+  it must "execute dropaddresslabel" in { case clientServer =>
+    val port = clientServer.server.getPort
+    val label = "drop-me"
+    for {
+      addrResponse <- exec(port, "getnewaddress")
+      _ <- exec(port, "labeladdress", addrResponse, label)
+      dropResult <- exec(port, "dropaddresslabel", addrResponse, label)
+      tagsAfter <- exec(port, "getaddresstags", addrResponse)
+    } yield {
+      assert(dropResult.contains("dropped"))
+      val tags = ujson.read(tagsAfter).arr.map(_.str)
+      assert(!tags.contains(label))
+    }
+  }
+
+  it must "execute dropaddresslabels" in { case clientServer =>
+    val port = clientServer.server.getPort
+    for {
+      addrResponse <- exec(port, "getnewaddress")
+      _ <- exec(port, "labeladdress", addrResponse, "lbl1")
+      _ <- exec(port, "labeladdress", addrResponse, "lbl2")
+      dropResult <- exec(port, "dropaddresslabels", addrResponse)
+      tagsAfter <- exec(port, "getaddresstags", addrResponse)
+    } yield {
+      assert(dropResult.nonEmpty)
+      assert(tagsAfter == "[]")
+    }
+  }
+
+  it must "execute lockunspent unlock with empty wallet" in {
+    case clientServer =>
+      val port = clientServer.server.getPort
+      exec(port, "lockunspent", "true", "[]").map { response =>
+        assert(response == "false")
+      }
+  }
+
+  it must "execute getaddressinfo for a known address" in { case clientServer =>
+    val port = clientServer.server.getPort
+    for {
+      addrResponse <- exec(port, "getnewaddress")
+      infoResponse <- exec(port, "getaddressinfo", addrResponse)
+    } yield {
+      val json = ujson.read(infoResponse)
+      assert(!json("pubkey").isNull)
+      assert(json("pubkey").str.nonEmpty)
+    }
+  }
+
+  it must "execute getaddressinfo for unknown address returns null pubkey" in {
+    case clientServer =>
+      val port = clientServer.server.getPort
+      val p2wpkh = P2WPKHWitnessSPKV0(ECPublicKey.freshPublicKey)
+      val unknownAddr = BitcoinAddress.fromScriptPubKey(p2wpkh, RegTest)
+      exec(port, "getaddressinfo", unknownAddr.toString).map { response =>
+        val json = ujson.read(response)
+        assert(json("pubkey").isNull)
+        assert(json("hdPath").isNull)
+      }
+  }
+
+  it must "execute createnewaccount with segwit purpose" in {
+    case clientServer =>
+      val port = clientServer.server.getPort
+      exec(port, "createnewaccount", HDPurpose.SegWit.toString).map {
+        response =>
+          // response is a JSON array of xpubs
+          val xpubs = ujson.read(response).arr
+          assert(xpubs.nonEmpty)
+      }
+  }
+
+  it must "execute rescan" in { case clientServer =>
+    val port = clientServer.server.getPort
+    exec(port, "rescan", "--ignorecreationtime").map { response =>
+      assert(
+        response.contains("Rescan started.") || response.contains(
+          "Rescan done."))
+    }
+  }
+
+  it must "execute estimatefee" in { case clientServer =>
+    val port = clientServer.server.getPort
+    exec(port, "estimatefee").map { response =>
+      val value = response.toDouble
+      assert(value >= -1.0)
+    }
   }
 
   it must "fail authentication when an invalid password is provided" in {

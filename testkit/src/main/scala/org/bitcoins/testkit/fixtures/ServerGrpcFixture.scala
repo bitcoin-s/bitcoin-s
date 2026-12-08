@@ -1,10 +1,12 @@
 package org.bitcoins.testkit.fixtures
+import com.typesafe.config.ConfigFactory
 import org.apache.pekko.grpc.GrpcClientSettings
 import org.apache.pekko.grpc.scaladsl.PekkoGrpcClient
 import org.bitcoins.core.api.chain.ChainApi
 import org.bitcoins.core.config.{BitcoinNetwork, RegTest}
+import org.bitcoins.crypto.AesPassword
+import org.bitcoins.keymanager.config.KeyManagerAppConfig
 import org.bitcoins.dlc.node.DLCNode
-import org.bitcoins.dlc.wallet.DLCWallet
 import org.bitcoins.node.Node
 import org.bitcoins.server.BitcoinSAppConfig
 import org.bitcoins.server.grpc.{
@@ -12,7 +14,9 @@ import org.bitcoins.server.grpc.{
   CommonRoutesClient,
   DLCRoutesClient,
   NodeRoutesClient,
-  ServerGrpc
+  ServerGrpc,
+  WalletGrpcLifecycleApi,
+  WalletRoutesClient
 }
 import org.bitcoins.testkit.BitcoinSTestAppConfig
 import org.bitcoins.testkit.util.FileUtil
@@ -21,9 +25,36 @@ import org.bitcoins.testkit.node.{
   NodeTestWithCachedBitcoindNewest
 }
 import org.bitcoins.testkit.wallet.BitcoinSWalletTest
+import org.bitcoins.dlc.wallet.DLCWallet
 import org.scalatest.FutureOutcome
 
+import java.util.concurrent.ConcurrentLinkedQueue
 import scala.concurrent.Future
+
+/** A [[WalletGrpcLifecycleApi]] for tests. Actually swapping wallets would stop
+  * the fixture's configs, so [[loadWallet]] only records the request.
+  */
+class TestWalletGrpcLifecycleApi(baseKmConf: KeyManagerAppConfig)
+    extends WalletGrpcLifecycleApi {
+
+  /** Lets a test point "the current wallet" at a different seed file, so it
+    * does not mutate the seed of the wallet backing the fixture.
+    */
+  @volatile var kmConfOverrideOpt: Option[KeyManagerAppConfig] = None
+
+  override def kmConf: KeyManagerAppConfig =
+    kmConfOverrideOpt.getOrElse(baseKmConf)
+
+  val loadRequests =
+    new ConcurrentLinkedQueue[(Option[String], Option[AesPassword])]()
+
+  override def loadWallet(
+      walletNameOpt: Option[String],
+      aesPasswordOpt: Option[AesPassword]): Future[Unit] = {
+    loadRequests.add((walletNameOpt, aesPasswordOpt))
+    Future.unit
+  }
+}
 
 trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
   lazy val network: BitcoinNetwork = RegTest
@@ -34,19 +65,30 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
       nodeApi: Node,
       walletApi: DLCWallet,
       dlcNode: DLCNode,
-      appConfig: BitcoinSAppConfig)
+      appConfig: BitcoinSAppConfig,
+      lifecycleApi: TestWalletGrpcLifecycleApi)
 
   type GrpcClient <: PekkoGrpcClient
   final override type FixtureParam = GrpcClientServerFixture[GrpcClient]
 
   override protected def getFreshConfig: BitcoinSAppConfig = {
+    // use the random fee provider so wallet routes (e.g. estimatefee) don't
+    // depend on reaching an external fee API like mempool.space
+    val feeProviderConf =
+      ConfigFactory.parseString("bitcoin-s.fee-provider.name = random")
     BitcoinSTestAppConfig.getMultiPeerNeutrinoWithEmbeddedDbTestConfig(
       postgresOpt,
-      Vector.empty
+      Vector(feeProviderConf)
     )
   }
   private type ServerPackage =
-    (ServerGrpc, ChainApi, Node, DLCWallet, DLCNode, BitcoinSAppConfig)
+    (ServerGrpc,
+     ChainApi,
+     Node,
+     DLCWallet,
+     DLCNode,
+     BitcoinSAppConfig,
+     TestWalletGrpcLifecycleApi)
 
   /** The server binds port 0 so the OS picks a free port atomically, so the
     * client can only be built once the server has started and we know which
@@ -58,7 +100,13 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
       serverPackageF: Future[ServerPackage])
       : Future[GrpcClientServerFixture[T]] = {
     for {
-      (server, chainApi, nodeApi, walletApi, dlcNode, appConfig) <-
+      (server,
+       chainApi,
+       nodeApi,
+       walletApi,
+       dlcNode,
+       appConfig,
+       lifecycleApi) <-
         serverPackageF
       _ <- server.start()
     } yield {
@@ -72,7 +120,8 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
                               nodeApi,
                               walletApi,
                               dlcNode,
-                              appConfig)
+                              appConfig,
+                              lifecycleApi)
     }
   }
 
@@ -99,6 +148,7 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
         walletApi.walletApi
       )(using system)
       _ = appConfig.nodeConf.addCallbacks(nodeCallbacks)
+      lifecycleApi = new TestWalletGrpcLifecycleApi(appConfig.walletConf.kmConf)
       server = new ServerGrpc(
         tmpDir.toPath,
         host,
@@ -108,11 +158,19 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
         network = network,
         startedTorConfigF = Future.unit,
         nodeApiF = neutrinoNodeF.map(_.node),
-        dlcNodeF = dlcNodeStartedF.map(_ => dlcNode)
+        dlcNodeF = dlcNodeStartedF.map(_ => dlcNode),
+        walletApiF = Future.successful(walletApi),
+        walletLifecycleApiF = Future.successful(lifecycleApi)
       )
       bitcoind <- cachedBitcoindWithFundsF
       _ <- NodeTestUtil.awaitAllSync(neutrinoNode.node, bitcoind)
-    } yield (server, chainApi, neutrinoNode.node, walletApi, dlcNode, appConfig)
+    } yield (server,
+             chainApi,
+             neutrinoNode.node,
+             walletApi,
+             dlcNode,
+             appConfig,
+             lifecycleApi)
   }
 
   def withCommonRoutesClient(
@@ -164,6 +222,18 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
       () => buildClient(host, DLCRoutesClient.apply, serverPackageF)
 
     makeDependentFixture[GrpcClientServerFixture[DLCRoutesClient]](
+      build,
+      destroyClientServer)(test)
+  }
+
+  def withWalletRoutesClient(test: OneArgAsyncTest): FutureOutcome = {
+    val host = "localhost"
+    val serverPackageF =
+      buildGrpcServer(FileUtil.tmpDir(), host, rpcPassword = "")(getFreshConfig)
+    val build: () => Future[GrpcClientServerFixture[WalletRoutesClient]] =
+      () => buildClient(host, WalletRoutesClient.apply, serverPackageF)
+
+    makeDependentFixture[GrpcClientServerFixture[WalletRoutesClient]](
       build,
       destroyClientServer)(test)
   }
