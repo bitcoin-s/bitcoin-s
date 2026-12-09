@@ -10,7 +10,6 @@ import org.bitcoins.core.api.CallbackHandler
 import org.bitcoins.core.api.callback.{OnBlockReceived, OnTxReceived}
 import org.bitcoins.core.protocol.blockchain.Block
 import org.bitcoins.core.protocol.transaction.Transaction
-import org.bitcoins.core.util.StartStopAsync
 
 import java.util.concurrent.atomic.AtomicBoolean
 import scala.concurrent.{ExecutionContext, Future}
@@ -19,7 +18,6 @@ case class BitcoindCallbackStreamManager(
     callbacks: BitcoindCallbacks,
     maxBufferSize: Int = 128)(implicit system: ActorSystem)
     extends BitcoindCallbacks
-    with StartStopAsync[Unit]
     with BitcoinSLogger {
 
   import system.dispatcher

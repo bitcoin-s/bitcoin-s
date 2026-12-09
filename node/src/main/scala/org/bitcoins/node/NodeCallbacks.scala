@@ -125,6 +125,10 @@ object NodeCallbacks extends CallbackFactory[NodeCallbacks] {
                                               OnBlockHeadersReceived]
   ) extends NodeCallbacks {
 
+    override def start(): Future[Unit] = Future.unit
+
+    override def stop(): Future[Unit] = Future.unit
+
     override def +(other: NodeCallbacks): NodeCallbacks =
       copy(
         onCompactFiltersReceived =

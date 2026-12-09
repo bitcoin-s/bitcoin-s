@@ -2,6 +2,7 @@ package org.bitcoins.server
 
 import org.apache.pekko.actor.ActorSystem
 import org.bitcoins.commons.util.BitcoinSLogger
+import org.bitcoins.core.api.callback.NodeApiCallbacks
 import org.bitcoins.core.api.chain.ChainQueryApi
 import org.bitcoins.core.api.commons.ArgumentSource
 import org.bitcoins.core.api.dlc.wallet.DLCNeutrinoHDWalletApi
@@ -293,10 +294,10 @@ sealed trait DLCWalletLoaderApi
     * [[walletHolder]] rather than to a specific wallet, so they are created
     * once and keep working across wallet loads.
     */
-  protected def installNodeCallbacks(): Future[StartStopAsync[Unit]]
+  protected def installNodeCallbacks(): Future[NodeApiCallbacks[?]]
 
   /** Completed with the installed node callbacks on the first load */
-  private val nodeCallbacksP: Promise[StartStopAsync[Unit]] = Promise()
+  private val nodeCallbacksP: Promise[NodeApiCallbacks[?]] = Promise()
 
   /** Only called from inside [[serialized]], so the check-then-complete can't
     * race
@@ -421,8 +422,7 @@ case class DLCWalletNeutrinoBackendLoader(
     )
   }
 
-  override protected def installNodeCallbacks()
-      : Future[StartStopAsync[Unit]] = {
+  override protected def installNodeCallbacks(): Future[NodeApiCallbacks[?]] = {
     import system.dispatcher
     CallbackUtil.createNeutrinoNodeCallbacksForWallet(walletHolder).map {
       callbacks =>
@@ -455,8 +455,7 @@ case class DLCWalletBitcoindBackendLoader(
     )
   }
 
-  override protected def installNodeCallbacks()
-      : Future[StartStopAsync[Unit]] = {
+  override protected def installNodeCallbacks(): Future[NodeApiCallbacks[?]] = {
     import system.dispatcher
     CallbackUtil.createBitcoindNodeCallbacksForWallet(walletHolder).map {
       callbacks =>
