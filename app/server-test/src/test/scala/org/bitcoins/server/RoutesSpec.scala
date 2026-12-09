@@ -123,15 +123,19 @@ class RoutesSpec extends AnyWordSpec with ScalatestRouteTest with MockFactory {
 
   val fee = SatoshisPerVirtualByte(Satoshis(4))
   val walletLoader: DLCWalletNeutrinoBackendLoader = {
-    DLCWalletNeutrinoBackendLoader(
+    val loader = DLCWalletNeutrinoBackendLoader(
       walletHolder,
       mockChainApi,
       mockNode
     )
+    scala.concurrent.Await.result(
+      loader.adoptWallet(mockWalletApi, conf.walletConf, conf.dlcConf),
+      5.seconds)
+    loader
   }
 
   val walletRoutes: WalletRoutes =
-    WalletRoutes(walletLoader)(using system, conf.walletConf)
+    WalletRoutes(walletLoader)(using system)
 
   val coreRoutes: CoreRoutes = CoreRoutes()
 

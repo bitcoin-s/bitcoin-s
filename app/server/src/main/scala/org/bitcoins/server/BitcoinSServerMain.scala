@@ -507,7 +507,6 @@ class BitcoinSServerMain(override val serverArgParser: ServerArgParser)(implicit
       wsSource: Source[WsNotification[?], NotUsed]
   )(implicit system: ActorSystem, conf: BitcoinSAppConfig): Future[Server] = {
     implicit val nodeConf: NodeAppConfig = conf.nodeConf
-    implicit val walletConf: WalletAppConfig = conf.walletConf
 
     val walletRoutesF = {
       walletLoaderF.map { w =>

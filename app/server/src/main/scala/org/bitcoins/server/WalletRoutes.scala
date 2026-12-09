@@ -38,8 +38,7 @@ import scala.concurrent.{Await, Future}
 import scala.util.{Failure, Success}
 
 case class WalletRoutes(loadWalletApi: DLCWalletLoaderApi)(implicit
-    system: ActorSystem,
-    walletConf: WalletAppConfig
+    system: ActorSystem
 ) extends ServerRoute
     with BitcoinSLogger {
   import system.dispatcher
@@ -47,7 +46,8 @@ case class WalletRoutes(loadWalletApi: DLCWalletLoaderApi)(implicit
   /** The loaded wallet that requests should be directed against */
   private val wallet: WalletHolder = loadWalletApi.walletHolder
 
-  implicit private val kmConf: KeyManagerAppConfig = walletConf.kmConf
+  /** Looked up on every use so that it always belongs to the loaded wallet */
+  implicit private def kmConf: KeyManagerAppConfig = loadWalletApi.kmConf
 
   private var rescanStateOpt: Option[RescanState] = None
 
@@ -892,7 +892,7 @@ case class WalletRoutes(loadWalletApi: DLCWalletLoaderApi)(implicit
       withValidServerCommand(KeyManagerPassphraseChange.fromJsArr(arr)) {
         case KeyManagerPassphraseChange(oldPassword, newPassword) =>
           complete {
-            val path = walletConf.seedPath
+            val path = loadWalletApi.walletConf.seedPath
             WalletStorage.changeAesPassword(
               path,
               Some(oldPassword),
@@ -907,7 +907,7 @@ case class WalletRoutes(loadWalletApi: DLCWalletLoaderApi)(implicit
       withValidServerCommand(KeyManagerPassphraseSet.fromJsArr(arr)) {
         case KeyManagerPassphraseSet(password) =>
           complete {
-            val path = walletConf.seedPath
+            val path = loadWalletApi.walletConf.seedPath
             WalletStorage.changeAesPassword(path, None, Some(password))
 
             Server.httpSuccess(ujson.Null)
