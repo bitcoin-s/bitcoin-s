@@ -9,7 +9,7 @@ addSbtPlugin("com.github.sbt" % "sbt-git" % "3.0.0")
 
 // collect code coverage when executing tests
 //https://github.com/scoverage/sbt-scoverage
-addSbtPlugin("org.scoverage" % "sbt-scoverage" % "2.4.4")
+addSbtPlugin("org.scoverage" % "sbt-scoverage" % "2.4.5")
 
 // report code coverage to Coveralls
 //https://github.com/scoverage/sbt-coveralls
