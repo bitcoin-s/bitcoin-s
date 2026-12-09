@@ -38,8 +38,8 @@ object BitcoinSServerMainUtil {
          |bitcoin-s.tor.enabled=${TorUtil.torEnabled}
          |bitcoin-s.proxy.enabled=${TorUtil.torEnabled}
          |bitcoin-s.dlcnode.listen = "0.0.0.0:${RpcUtil.randomPort}"
-         |bitcoin-s.server.rpcport = ${RpcUtil.randomPort}
-         |bitcoin-s.server.wsport= ${RpcUtil.randomPort}
+         |bitcoin-s.server.rpcport = 0
+         |bitcoin-s.server.wsport = 0
          |bitcoin-s.server.password=topsecret
          |bitcoin-s.fee-provider.poll-interval = 1s
          |

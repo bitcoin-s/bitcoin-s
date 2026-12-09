@@ -204,10 +204,9 @@ case class Server(
     httpFut.foreach { http =>
       logger.info(s"Started bitcoin-s HTTP server at ${http.localAddress}")
     }
-    startGrpcOptF.foreach { s =>
-      if (s.isDefined) {
-        logger.info(
-          s"Started bitcoin-s gRPC server at ${rpchost}:${rpcport + 1}")
+    startGrpcOptF.foreach { grpcOpt =>
+      grpcOpt.flatMap(_.localAddressOpt).foreach { addr =>
+        logger.info(s"Started bitcoin-s gRPC server at $addr")
       }
     }
 

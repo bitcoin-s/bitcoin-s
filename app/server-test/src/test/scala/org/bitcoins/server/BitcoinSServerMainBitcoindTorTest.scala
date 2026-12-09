@@ -22,14 +22,13 @@ class BitcoinSServerMainBitcoindTorTest
       val server =
         new BitcoinSServerMain(ServerArgParser.empty)(using system, config)
 
-      val cliConfig = Config(
-        rpcPortOpt = Some(config.rpcPort),
-        rpcPassword = config.rpcPassword
-      )
-
       for {
         _ <- torF
         _ <- server.start()
+        cliConfig = Config(
+          rpcPortOpt = Some(server.rpcPort),
+          rpcPassword = config.rpcPassword
+        )
 
         info = ConsoleCli.exec(CliCommand.WalletInfo, cliConfig)
         balance = exec(GetBalance(isSats = true), cliConfig)

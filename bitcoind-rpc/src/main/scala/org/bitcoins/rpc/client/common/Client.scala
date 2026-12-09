@@ -40,7 +40,7 @@ import java.nio.file.{Files, Path}
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import scala.concurrent._
-import scala.concurrent.duration.DurationInt
+import scala.concurrent.duration.{DurationInt, FiniteDuration}
 import scala.util.control.NonFatal
 import scala.util.{Failure, Success}
 
@@ -204,7 +204,7 @@ trait Client
               _ <- awaitCookie(instance.authCredentials)
               _ = isStartedFlag.set(true)
               _ <- AsyncUtil.retryUntilSatisfiedF(
-                () => isStartedF,
+                () => isStartedDuringStartupF,
                 interval = 1.seconds,
                 maxTries = 120
               )
@@ -255,8 +255,13 @@ trait Client
   }
 
   private def tryPing(): Future[Boolean] = {
+    tryPing(sendRequest)
+  }
+
+  private def tryPing(
+      send: HttpRequest => Future[HttpResponse]): Future[Boolean] = {
     val request = buildRequest(instance, "ping", JsArray.empty)
-    val responseF = sendRequest(request)
+    val responseF = send(request)
 
     val payloadF: Future[JsValue] =
       responseF.flatMap(getPayload(_))
@@ -280,6 +285,47 @@ trait Client
   }
 
   private val isStartedFlag: AtomicBoolean = new AtomicBoolean(false)
+
+  /** How long a single ping may take while we wait for a freshly started
+    * bitcoind to come up. Without a limit, a ping that never gets an answer
+    * blocks each retry for the full http timeout.
+    */
+  private val startupPingTimeout: FiniteDuration = 2.seconds
+
+  /** A separate connection pool for the pings sent while waiting for bitcoind
+    * to start. Connections that get no answer within [[startupPingTimeout]] are
+    * closed, so unanswered pings cannot pile up in the pool that the rest of
+    * the rpc calls use.
+    */
+  private lazy val startupPingPoolSettings: ConnectionPoolSettings = {
+    val connectionSettings = httpConnectionPoolSettings.connectionSettings
+      .withConnectingTimeout(startupPingTimeout)
+      .withIdleTimeout(startupPingTimeout)
+    httpConnectionPoolSettings
+      .withConnectionSettings(connectionSettings)
+      .withMaxRetries(0)
+  }
+
+  /** Like [[isStartedF]] for a local bitcoind we just launched, but treats a
+    * ping that times out as "not started yet" so the caller can retry.
+    *
+    * Only use this while waiting for bitcoind to start: a busy bitcoind can be
+    * slow to answer, so a timeout does not mean it is stopped.
+    */
+  private def isStartedDuringStartupF: Future[Boolean] = {
+    if (isStartedFlag.get) {
+      tryPing(req =>
+        httpClient.singleRequest(req, settings = startupPingPoolSettings))
+        .recover {
+          case _: TimeoutException => false
+          case exc: StreamTcpException
+              if exc.getMessage.toLowerCase.contains("timeout") =>
+            false
+        }
+    } else {
+      Future.successful(false)
+    }
+  }
 
   /** Checks whether the underlying bitcoind daemon is running
     */

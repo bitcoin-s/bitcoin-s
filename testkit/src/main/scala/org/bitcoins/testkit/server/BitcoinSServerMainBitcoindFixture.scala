@@ -36,7 +36,7 @@ trait BitcoinSServerMainBitcoindFixture
         _ <- server.start()
 
         // needed for fundWalletWithBitcoind
-        cliConfig = Config(rpcPortOpt = Some(config.rpcPort),
+        cliConfig = Config(rpcPortOpt = Some(server.rpcPort),
                            rpcPassword = config.rpcPassword)
         _ = ConsoleCli.exec(CreateNewAccount(config.walletConf.defaultPurpose),
                             cliConfig)

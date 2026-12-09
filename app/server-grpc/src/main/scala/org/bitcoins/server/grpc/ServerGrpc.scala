@@ -23,6 +23,7 @@ import org.bitcoins.core.api.node.NodeApi
 import org.bitcoins.core.config.BitcoinNetwork
 import org.bitcoins.core.util.StartStopAsync
 
+import java.net.InetSocketAddress
 import java.nio.charset.StandardCharsets
 import java.nio.file.Path
 import java.security.MessageDigest
@@ -103,6 +104,12 @@ class ServerGrpc(
 
   private val bindingOpt: AtomicReference[Option[ServerBinding]] =
     new AtomicReference(None)
+
+  /** The address the server is listening on, once it has been started. Differs
+    * from `port` when `port` is 0.
+    */
+  def localAddressOpt: Option[InetSocketAddress] =
+    bindingOpt.get().map(_.localAddress)
 
   private val grpcStatusHeader = "grpc-status"
   private val grpcMessageHeader = "grpc-message"

@@ -28,11 +28,10 @@ class BitcoinSServerMainBitcoindTest
       val server =
         new BitcoinSServerMain(ServerArgParser.empty)(using system, config)
 
-      val cliConfig =
-        Config(rpcPortOpt = Some(config.rpcPort), rpcPassword = "bad_password")
-
       val failF = for {
         _ <- server.start()
+        cliConfig = Config(rpcPortOpt = Some(server.rpcPort),
+                           rpcPassword = "bad_password")
         infoT = ConsoleCli.exec(CliCommand.WalletInfo, cliConfig)
         _ <- AsyncUtil.nonBlockingSleep(1.second)
         _ <- server.stop()
@@ -52,13 +51,12 @@ class BitcoinSServerMainBitcoindTest
       val server =
         new BitcoinSServerMain(ServerArgParser.empty)(using system, config)
 
-      val cliConfig = Config(
-        rpcPortOpt = Some(config.rpcPort),
-        rpcPassword = config.rpcPassword
-      )
-
       for {
         _ <- server.start()
+        cliConfig = Config(
+          rpcPortOpt = Some(server.rpcPort),
+          rpcPassword = config.rpcPassword
+        )
 
         info = ConsoleCli.exec(CliCommand.WalletInfo, cliConfig)
         balance = exec(GetBalance(isSats = true), cliConfig)
@@ -82,16 +80,15 @@ class BitcoinSServerMainBitcoindTest
     val server =
       new BitcoinSServerMain(ServerArgParser.empty)(using system, config)
 
-    val cliConfig = Config(
-      rpcPortOpt = Some(config.rpcPort),
-      rpcPassword = config.rpcPassword
-    )
-
     val mnemonic =
       MnemonicCode.fromEntropy(ECPrivateKey.freshPrivateKey.bytes.toBitVector)
 
     for {
       _ <- server.start()
+      cliConfig = Config(
+        rpcPortOpt = Some(server.rpcPort),
+        rpcPassword = config.rpcPassword
+      )
       info = ConsoleCli.exec(CliCommand.WalletInfo, cliConfig)
       _ = assert(info.get.contains("\"walletName\": \"\""))
       balance =
