@@ -32,6 +32,30 @@ class DLCWalletBitcoindBackendLoaderTest extends WalletLoaderFixtures {
     }
   }
 
+  it must "keep delivering bitcoind blocks to the wallet after loading another wallet" in {
+    walletHolderWithLoader =>
+      val loader = walletHolderWithLoader.loaderApi
+      val walletHolder = walletHolderWithLoader.walletHolder
+      val bitcoind = walletHolderWithLoader.bitcoind
+      for {
+        _ <- loader.load(walletNameOpt = None, aesPasswordOpt = None)
+        // block polling captures the node callbacks once, at server startup
+        capturedCallbacks = bitcoind.bitcoindRpcAppConfig.callBacks
+        _ <- loader.load(
+          walletNameOpt = Some("secondwallet"),
+          aesPasswordOpt = None
+        )
+        address <- walletHolder.getNewAddress()
+        hashes <- bitcoind.generateToAddress(1, address)
+        block <- bitcoind.getBlockRaw(hashes.head)
+        _ <- capturedCallbacks.executeOnBlockReceivedCallbacks(block)
+        _ <- AsyncUtil.retryUntilSatisfiedF(
+          () => walletHolder.getBalance().map(_ != CurrencyUnits.zero),
+          250.millis
+        )
+      } yield succeed
+  }
+
   it must "track rescan state accurately" in { walletHolderWithLoader =>
     val loader = walletHolderWithLoader.loaderApi
     val bitcoind = walletHolderWithLoader.bitcoind
