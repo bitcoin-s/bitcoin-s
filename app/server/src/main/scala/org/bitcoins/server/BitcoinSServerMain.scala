@@ -497,6 +497,31 @@ class BitcoinSServerMain(override val serverArgParser: ServerArgParser)(implicit
 
   private var serverBindingsOpt: Option[ServerBindings] = None
 
+  private def serverBindings: ServerBindings = {
+    serverBindingsOpt.getOrElse(
+      sys.error(s"BitcoinSServerMain has not been started"))
+  }
+
+  /** The port the rpc server is listening on. Differs from
+    * [[BitcoinSAppConfig.rpcPort]] when that is configured as 0.
+    */
+  def rpcPort: Int = serverBindings.rpcPort
+
+  /** The port the websocket server is listening on. Differs from
+    * [[BitcoinSAppConfig.wsPort]] when that is configured as 0.
+    */
+  def wsPort: Int = {
+    serverBindings.wsPortOpt.getOrElse(
+      sys.error(s"Websocket server is not running"))
+  }
+
+  /** The gRPC server listens on the port after the rpc port. When the rpc port
+    * is 0 (let the OS choose) the gRPC port is chosen by the OS as well.
+    */
+  private def grpcPortFor(rpcport: Int): Int = {
+    if (rpcport == 0) 0 else rpcport + 1
+  }
+
   private def startHttpServer(
       nodeApiF: Future[NodeApi],
       chainApi: ChainApi,
@@ -557,7 +582,7 @@ class BitcoinSServerMain(override val serverArgParser: ServerArgParser)(implicit
               new ServerGrpc(
                 datadir = conf.baseDatadir,
                 rpchost = rpcBindConfOpt.getOrElse("localhost"),
-                port = rpcport + 1,
+                port = grpcPortFor(rpcport),
                 rpcPassword = conf.rpcPassword,
                 chainApi = chainApi,
                 network = nodeConf.network,
@@ -581,7 +606,7 @@ class BitcoinSServerMain(override val serverArgParser: ServerArgParser)(implicit
               new ServerGrpc(
                 datadir = conf.baseDatadir,
                 rpchost = rpcBindConfOpt.getOrElse("localhost"),
-                port = conf.rpcPort + 1,
+                port = grpcPortFor(conf.rpcPort),
                 rpcPassword = conf.rpcPassword,
                 chainApi = chainApi,
                 network = nodeConf.network,

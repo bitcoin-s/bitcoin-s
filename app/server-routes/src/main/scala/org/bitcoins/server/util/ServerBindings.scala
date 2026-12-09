@@ -15,6 +15,14 @@ case class ServerBindings(
 
   private val terminateTimeout = 5.seconds
 
+  /** The port the http rpc server is listening on. Differs from the configured
+    * port when that is 0.
+    */
+  def rpcPort: Int = httpServer.localAddress.getPort
+
+  /** The port the websocket server is listening on, if it was started */
+  def wsPortOpt: Option[Int] = webSocketServerOpt.map(_.localAddress.getPort)
+
   def stop()(implicit ec: ExecutionContext): Future[Unit] = {
     val stopHttp = httpServer.terminate(terminateTimeout)
     val stopGrpc = serverGrpcOpt match {
