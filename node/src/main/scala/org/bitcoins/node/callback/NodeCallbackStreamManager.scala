@@ -90,11 +90,11 @@ case class NodeCallbackStreamManager(
   private val (blockQueue, blockSinkCompleteF) =
     matSourceAndQueue(blockQueueSource, blockSink)
 
-  private val merkleBlockQueueSource
-      : Source[(MerkleBlock, Vector[Transaction]),
-               BoundedSourceQueue[
-                 (MerkleBlock, Vector[Transaction])
-               ]] = {
+  private val merkleBlockQueueSource: Source[(MerkleBlock, Vector[Transaction]),
+                                             BoundedSourceQueue[
+                                               (MerkleBlock,
+                                                Vector[Transaction])
+                                             ]] = {
     Source.queue(maxBufferSize)
   }
 
