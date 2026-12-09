@@ -2,13 +2,8 @@ package org.bitcoins.wallet.callback
 
 import org.apache.pekko.Done
 import org.apache.pekko.actor.ActorSystem
-import org.apache.pekko.stream.scaladsl.{
-  Keep,
-  Sink,
-  Source,
-  SourceQueueWithComplete
-}
-import org.bitcoins.commons.util.BackpressureSourceQueue
+import org.apache.pekko.stream.BoundedSourceQueue
+import org.apache.pekko.stream.scaladsl.{Keep, Sink, Source}
 import org.bitcoins.commons.util.BitcoinSLogger
 import org.bitcoins.core.api.CallbackHandler
 import org.bitcoins.core.api.wallet.db.SpendingInfoDb
@@ -23,7 +18,7 @@ import scala.concurrent.Future
 
 case class WalletCallbackStreamManager(
     callbacks: WalletCallbacks,
-    maxBufferSize: Int = 16
+    maxBufferSize: Int = 128
 )(implicit system: ActorSystem)
     extends WalletCallbacks
     with StartStopAsync[Unit]
@@ -31,8 +26,8 @@ case class WalletCallbackStreamManager(
   import system.dispatcher
 
   private val txProcessedQueueSource
-      : Source[Transaction, SourceQueueWithComplete[Transaction]] = {
-    BackpressureSourceQueue.source(maxBufferSize)
+      : Source[Transaction, BoundedSourceQueue[Transaction]] = {
+    Source.queue(maxBufferSize)
   }
 
   private val txProcessedSink: Sink[Transaction, Future[Done]] = {
@@ -46,8 +41,8 @@ case class WalletCallbackStreamManager(
   }
 
   private val txBroadcastQueueSource
-      : Source[Transaction, SourceQueueWithComplete[Transaction]] = {
-    BackpressureSourceQueue.source(maxBufferSize)
+      : Source[Transaction, BoundedSourceQueue[Transaction]] = {
+    Source.queue(maxBufferSize)
   }
 
   private val txBroadcastSink: Sink[Transaction, Future[Done]] = {
@@ -64,8 +59,8 @@ case class WalletCallbackStreamManager(
       : Source[Vector[
                  SpendingInfoDb
                ],
-               SourceQueueWithComplete[Vector[SpendingInfoDb]]] = {
-    BackpressureSourceQueue.source(maxBufferSize)
+               BoundedSourceQueue[Vector[SpendingInfoDb]]] = {
+    Source.queue(maxBufferSize)
   }
 
   private val onReservedUtxosSink
@@ -80,8 +75,8 @@ case class WalletCallbackStreamManager(
   }
 
   private val onAddressGeneratedSource
-      : Source[BitcoinAddress, SourceQueueWithComplete[BitcoinAddress]] = {
-    BackpressureSourceQueue.source(maxBufferSize)
+      : Source[BitcoinAddress, BoundedSourceQueue[BitcoinAddress]] = {
+    Source.queue(maxBufferSize)
   }
 
   private val onAddressGeneratedSink: Sink[BitcoinAddress, Future[Done]] = {
@@ -95,8 +90,8 @@ case class WalletCallbackStreamManager(
   }
 
   private val onBlockProcessedSource
-      : Source[Block, SourceQueueWithComplete[Block]] = {
-    BackpressureSourceQueue.source(maxBufferSize)
+      : Source[Block, BoundedSourceQueue[Block]] = {
+    Source.queue(maxBufferSize)
   }
 
   private val onBockProcessedSink: Sink[Block, Future[Done]] = {
@@ -110,8 +105,8 @@ case class WalletCallbackStreamManager(
   }
 
   private val onRescanCompleteSource
-      : Source[String, SourceQueueWithComplete[String]] = {
-    BackpressureSourceQueue.source(maxBufferSize)
+      : Source[String, BoundedSourceQueue[String]] = {
+    Source.queue(maxBufferSize)
   }
 
   private val onRescanCompleteSink: Sink[String, Future[Done]] = {
@@ -125,8 +120,8 @@ case class WalletCallbackStreamManager(
   }
 
   private val onFeeChangeSource
-      : Source[FeeUnit, SourceQueueWithComplete[FeeUnit]] = {
-    BackpressureSourceQueue.source(maxBufferSize)
+      : Source[FeeUnit, BoundedSourceQueue[FeeUnit]] = {
+    Source.queue(maxBufferSize)
   }
 
   private val onFeeChangeSink: Sink[FeeUnit, Future[Done]] = {
@@ -181,9 +176,9 @@ case class WalletCallbackStreamManager(
   }
 
   private def matSourceAndQueue[T](
-      source: Source[T, SourceQueueWithComplete[T]],
+      source: Source[T, BoundedSourceQueue[T]],
       sink: Sink[T, Future[Done]]
-  ): (SourceQueueWithComplete[T], Future[Done]) = {
+  ): (BoundedSourceQueue[T], Future[Done]) = {
     source
       .toMat(sink)(Keep.both)
       .run()

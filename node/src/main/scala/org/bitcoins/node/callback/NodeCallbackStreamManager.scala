@@ -2,13 +2,9 @@ package org.bitcoins.node.callback
 
 import org.apache.pekko.Done
 import org.apache.pekko.actor.ActorSystem
-import org.apache.pekko.stream.scaladsl.{
-  Keep,
-  Sink,
-  Source,
-  SourceQueueWithComplete
-}
-import org.bitcoins.commons.util.BackpressureSourceQueue
+import org.apache.pekko.stream.BoundedSourceQueue
+import org.apache.pekko.stream.scaladsl.{Keep, Sink, Source}
+import org.bitcoins.commons.util.SourceQueueUtil
 import org.bitcoins.commons.util.BitcoinSLogger
 import org.bitcoins.core.api.CallbackHandler
 import org.bitcoins.core.api.callback.{OnBlockReceived, OnTxReceived}
@@ -25,7 +21,7 @@ import scala.concurrent.{ExecutionContext, Future}
 /** Creates a wrapper around the give node callbacks with a stream */
 case class NodeCallbackStreamManager(
     callbacks: NodeCallbacks,
-    maxBufferSize: Int = 16
+    maxBufferSize: Int = 128
 )(implicit system: ActorSystem)
     extends NodeCallbacks
     with StartStopAsync[Unit]
@@ -36,8 +32,8 @@ case class NodeCallbackStreamManager(
     Vector[
       (DoubleSha256DigestBE, GolombFilter)
     ],
-    SourceQueueWithComplete[Vector[(DoubleSha256DigestBE, GolombFilter)]]] = {
-    BackpressureSourceQueue.source(maxBufferSize)
+    BoundedSourceQueue[Vector[(DoubleSha256DigestBE, GolombFilter)]]] = {
+    Source.queue(maxBufferSize)
   }
 
   private val filterSink
@@ -51,8 +47,8 @@ case class NodeCallbackStreamManager(
     matSourceAndQueue(filterQueueSource, filterSink)
 
   private val txQueueSource
-      : Source[Transaction, SourceQueueWithComplete[Transaction]] = {
-    BackpressureSourceQueue.source(maxBufferSize)
+      : Source[Transaction, BoundedSourceQueue[Transaction]] = {
+    Source.queue(maxBufferSize)
   }
 
   private val txSink: Sink[Transaction, Future[Done]] = {
@@ -68,8 +64,8 @@ case class NodeCallbackStreamManager(
       : Source[Vector[
                  BlockHeader
                ],
-               SourceQueueWithComplete[Vector[BlockHeader]]] = {
-    BackpressureSourceQueue.source(maxBufferSize)
+               BoundedSourceQueue[Vector[BlockHeader]]] = {
+    Source.queue(maxBufferSize)
   }
 
   private val headerSink: Sink[Vector[BlockHeader], Future[Done]] = {
@@ -81,9 +77,8 @@ case class NodeCallbackStreamManager(
   private val (headerQueue, headerSinkCompleteF) =
     matSourceAndQueue(headerQueueSource, headerSink)
 
-  private val blockQueueSource
-      : Source[Block, SourceQueueWithComplete[Block]] = {
-    BackpressureSourceQueue.source(maxBufferSize)
+  private val blockQueueSource: Source[Block, BoundedSourceQueue[Block]] = {
+    Source.queue(maxBufferSize)
   }
 
   private val blockSink: Sink[Block, Future[Done]] = {
@@ -97,10 +92,10 @@ case class NodeCallbackStreamManager(
 
   private val merkleBlockQueueSource
       : Source[(MerkleBlock, Vector[Transaction]),
-               SourceQueueWithComplete[
+               BoundedSourceQueue[
                  (MerkleBlock, Vector[Transaction])
                ]] = {
-    BackpressureSourceQueue.source(maxBufferSize)
+    Source.queue(maxBufferSize)
   }
 
   private val merkleBlockSink
@@ -151,9 +146,9 @@ case class NodeCallbackStreamManager(
   }
 
   private def matSourceAndQueue[T](
-      source: Source[T, SourceQueueWithComplete[T]],
+      source: Source[T, BoundedSourceQueue[T]],
       sink: Sink[T, Future[Done]]
-  ): (SourceQueueWithComplete[T], Future[Done]) = {
+  ): (BoundedSourceQueue[T], Future[Done]) = {
     source
       .toMat(sink)(Keep.both)
       .run()
@@ -186,42 +181,38 @@ case class NodeCallbackStreamManager(
   override def executeOnTxReceivedCallbacks(
       tx: Transaction
   )(implicit ec: ExecutionContext): Future[Unit] = {
-    txQueue
-      .offer(tx)
-      .map(_ => ())
+    SourceQueueUtil.offer(txQueue, tx, "txQueue", maxBufferSize)
   }
 
   override def executeOnBlockReceivedCallbacks(
       block: Block
   )(implicit ec: ExecutionContext): Future[Unit] = {
-    blockQueue
-      .offer(block)
-      .map(_ => ())
+    SourceQueueUtil.offer(blockQueue, block, "blockQueue", maxBufferSize)
   }
 
   override def executeOnCompactFiltersReceivedCallbacks(
       blockFilters: Vector[(DoubleSha256DigestBE, GolombFilter)]
   )(implicit ec: ExecutionContext): Future[Unit] = {
-    filterQueue
-      .offer(blockFilters)
-      .map(_ => ())
+    SourceQueueUtil.offer(filterQueue,
+                          blockFilters,
+                          "filterQueue",
+                          maxBufferSize)
   }
 
   override def executeOnMerkleBlockReceivedCallbacks(
       merkleBlock: MerkleBlock,
       txs: Vector[Transaction]
   )(implicit ec: ExecutionContext): Future[Unit] = {
-    merkleBlockQueue
-      .offer((merkleBlock, txs))
-      .map(_ => ())
+    SourceQueueUtil.offer(merkleBlockQueue,
+                          (merkleBlock, txs),
+                          "merkleBlockQueue",
+                          maxBufferSize)
   }
 
   override def executeOnBlockHeadersReceivedCallbacks(
       headers: Vector[BlockHeader]
   )(implicit ec: ExecutionContext): Future[Unit] = {
-    headerQueue
-      .offer(headers)
-      .map(_ => ())
+    SourceQueueUtil.offer(headerQueue, headers, "headerQueue", maxBufferSize)
   }
 
   /** Consider calling [[stop()]] before creating a new instance of callbacks
