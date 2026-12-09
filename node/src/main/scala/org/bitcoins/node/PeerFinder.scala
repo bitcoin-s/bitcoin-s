@@ -1,7 +1,6 @@
 package org.bitcoins.node
 
 import org.apache.pekko.actor.{ActorSystem, Cancellable}
-import org.apache.pekko.stream.scaladsl.SourceQueue
 import org.bitcoins.asyncutil.AsyncUtil
 import org.bitcoins.chain.config.ChainAppConfig
 import org.bitcoins.core.api.node.{Peer, PeerManagerApi}
@@ -29,7 +28,7 @@ import scala.util.{Failure, Random, Success, Using}
 case class PeerFinder(
     peerManagerApi: PeerManagerApi,
     paramPeers: Vector[Peer],
-    queue: SourceQueue[NodeStreamMessage]
+    queue: NodeStreamQueue
 )(implicit
     ec: ExecutionContext,
     system: ActorSystem,

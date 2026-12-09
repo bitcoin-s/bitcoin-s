@@ -10,14 +10,13 @@ import org.apache.pekko.stream.scaladsl.{
   Tcp
 }
 import org.apache.pekko.util.ByteString
-import org.bitcoins.commons.util.BackpressureSourceQueue
 import org.bitcoins.asyncutil.AsyncUtil
 import org.bitcoins.chain.config.ChainAppConfig
 import org.bitcoins.core.api.node.Peer
 import org.bitcoins.core.number.UInt64
 import org.bitcoins.core.p2p.{NetworkMessage, PingMessage}
 import org.bitcoins.core.util.NetworkUtil
-import org.bitcoins.node.NodeStreamMessage
+import org.bitcoins.node.{NodeStreamQueue, NodeStreamQueueWithComplete}
 import org.bitcoins.node.config.NodeAppConfig
 import org.bitcoins.server.BitcoinSAppConfig
 import org.bitcoins.testkit.BitcoinSTestAppConfig
@@ -33,7 +32,7 @@ class PeerConnectionTest extends NodeUnitTest {
       peerConnection: PeerConnection,
       serverBindingF: Future[Tcp.ServerBinding],
       outboundMessagesF: Future[Seq[NetworkMessage]],
-      aggregateInboundQueue: SourceQueueWithComplete[NodeStreamMessage])
+      aggregateInboundQueue: NodeStreamQueueWithComplete)
   override protected def getFreshConfig: BitcoinSAppConfig =
     BitcoinSTestAppConfig.getNeutrinoWithEmbeddedDbTestConfig(
       postgresOpt,
@@ -95,8 +94,8 @@ class PeerConnectionTest extends NodeUnitTest {
       chainAppConfig: ChainAppConfig,
       nodeAppConfig: NodeAppConfig): TestHelper = {
     val (aggregateInboundQueue, aggregateInboundSource) =
-      BackpressureSourceQueue
-        .source[NodeStreamMessage](1024)
+      NodeStreamQueue
+        .source(bufferSize = 1024, perProducerBufferSize = 16)
         .preMaterialize()
 
     val socket =
