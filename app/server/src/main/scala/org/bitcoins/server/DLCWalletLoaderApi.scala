@@ -14,6 +14,7 @@ import org.bitcoins.core.util.StartStopAsync
 import org.bitcoins.core.wallet.rescan.RescanState
 import org.bitcoins.crypto.AesPassword
 import org.bitcoins.dlc.wallet.DLCAppConfig
+import org.bitcoins.keymanager.config.KeyManagerAppConfig
 import org.bitcoins.node.NodeCallbacks
 import org.bitcoins.node.callback.NodeCallbackStreamManager
 import org.bitcoins.node.models.NodeStateDescriptorDAO
@@ -23,7 +24,9 @@ import org.bitcoins.server.util.CallbackUtil
 import org.bitcoins.wallet.WalletHolder
 import org.bitcoins.wallet.config.WalletAppConfig
 
-import scala.concurrent.{ExecutionContext, Future}
+import java.util.concurrent.atomic.AtomicReference
+import scala.concurrent.{ExecutionContext, Future, Promise}
+import scala.util.{Failure, Success}
 
 /** A trait used to help load a different load and discard the current wallet in
   * memory This trait encapsulates the heavy lifting done in the 'loadwallet'
@@ -136,11 +139,72 @@ sealed trait DLCWalletLoaderApi
     } yield res
   }
 
+  /** The wallet that is currently loaded, along with the configs it was started
+    * with. This is the single source of truth for "what is loaded": it is only
+    * replaced as a whole, and only by [[loadHelper]] or [[stop]].
+    */
+  private val sessionRef: AtomicReference[Option[WalletSession]] =
+    new AtomicReference(None)
+
+  def currentSession: Option[WalletSession] = sessionRef.get()
+
+  /** Makes a wallet that was started outside of this loader the loaded wallet.
+    * The loader takes ownership of the configs and stops them on the next load
+    * or on [[stop]].
+    */
+  private[server] def adoptWallet(
+      wallet: DLCNeutrinoHDWalletApi,
+      walletConf: WalletAppConfig,
+      dlcConf: DLCAppConfig): Future[Unit] = serialized {
+    sessionRef.set(Some(WalletSession(wallet, walletConf, dlcConf, None)))
+    walletHolder.replaceWallet(wallet).map(_ => ())
+  }
+
+  /** The wallet config of the loaded wallet, or the startup wallet config if
+    * nothing has been loaded yet
+    */
+  def walletConf: WalletAppConfig =
+    currentSession.map(_.walletConf).getOrElse(conf.walletConf)
+
+  /** The key manager config of the loaded wallet, or the startup key manager
+    * config if nothing has been loaded yet
+    */
+  def kmConf: KeyManagerAppConfig = walletConf.kmConf
+
+  /** Tail of the chain of loads/stops, used to run them one at a time */
+  private val lifecycleTail: AtomicReference[Future[Any]] =
+    new AtomicReference(Future.unit)
+
+  /** Runs `thunk` after every previously submitted load/stop has finished, so
+    * concurrent `loadwallet` calls cannot interleave
+    */
+  private def serialized[A](thunk: => Future[A]): Future[A] = {
+    val promise = Promise[A]()
+    val prev = lifecycleTail.getAndSet(promise.future)
+    prev.transformWith(_ => thunk).onComplete(promise.complete)
+    promise.future
+  }
+
+  private def updateCurrent(
+      f: WalletSession => WalletSession
+  ): Option[WalletSession] = {
+    sessionRef.updateAndGet(_.map(f))
+  }
+
+  /** Clears the rescan state only if `started` is still the rescan of the
+    * currently loaded wallet, so a rescan of a previously loaded wallet
+    * finishing late cannot clear the state of the current one
+    */
+  private def clearRescanIfCurrent(started: RescanState.RescanStarted): Unit = {
+    updateCurrent { s =>
+      if (s.rescanOpt.exists(_ eq started)) s.copy(rescanOpt = None) else s
+    }
+    ()
+  }
+
   /** Store a rescan state for the wallet that is currently loaded This is
     * needed because we don't save rescan state anywhere else.
     */
-  @volatile private var rescanStateOpt: Option[RescanState.RescanStarted] = None
-
   def setRescanState(rescanState: RescanState): Unit = {
     rescanState match {
       case RescanState.RescanAlreadyStarted =>
@@ -148,122 +212,77 @@ sealed trait DLCWalletLoaderApi
       // don't overwrite the existing reference to RescanStarted
       case RescanState.RescanDone | RescanState.RescanNotNeeded =>
         // rescan is done, reset state
-        rescanStateOpt = None
+        clearRescanState()
       case started: RescanState.RescanStarted =>
-        if (rescanStateOpt.isEmpty) {
-          // add callback to reset state when the rescan is done
-          val resetStateCallbackF = started.entireRescanDoneF.map { _ =>
-            rescanStateOpt = None
-          }
-          resetStateCallbackF.failed.foreach {
-            case RescanState.RescanTerminatedEarly =>
-              rescanStateOpt = None
-            case exn: Throwable =>
-              logger.error(
-                s"Failed to reset rescanState in wallet loader. Resetting rescan state",
-                exn
-              )
-              rescanStateOpt = None
-          }
-          rescanStateOpt = Some(started)
-        } else {
-          sys.error(
-            s"Cannot run multiple rescans at the same time, got=$started have=$rescanStateOpt"
-          )
+        val updated = updateCurrent { s =>
+          if (s.rescanOpt.isEmpty) s.copy(rescanOpt = Some(started)) else s
+        }
+        updated match {
+          case Some(s) if s.rescanOpt.exists(_ eq started) =>
+            // reset state when the rescan is done
+            started.entireRescanDoneF.onComplete {
+              case Success(_) | Failure(RescanState.RescanTerminatedEarly) =>
+                clearRescanIfCurrent(started)
+              case Failure(exn) =>
+                logger.error(
+                  s"Failed to reset rescanState in wallet loader. Resetting rescan state",
+                  exn
+                )
+                clearRescanIfCurrent(started)
+            }
+          case Some(s) =>
+            sys.error(
+              s"Cannot run multiple rescans at the same time, got=$started have=${s.rescanOpt}"
+            )
+          case None =>
+            sys.error(s"Cannot set rescan state, no wallet is loaded")
         }
     }
   }
 
-  protected def stopRescan()(implicit ec: ExecutionContext): Future[Unit] = {
-    rescanStateOpt match {
+  private def stopRescan(sessionOpt: Option[WalletSession]): Future[Unit] = {
+    sessionOpt.flatMap(_.rescanOpt) match {
       case Some(state) => state.stop().map(_ => ()) // stop the rescan
       case None        => Future.unit
     }
   }
 
-  def isRescanStateEmpty: Boolean = rescanStateOpt.isEmpty
+  def isRescanStateEmpty: Boolean =
+    currentSession.forall(_.rescanOpt.isEmpty)
 
   def isRescanStateDefined: Boolean = !isRescanStateEmpty
 
   def clearRescanState(): Unit = {
-    rescanStateOpt = None
+    updateCurrent(_.copy(rescanOpt = None))
     ()
   }
 
-  protected def setDlcAppConfig(dlcAppConfig: DLCAppConfig): Unit = {
-    currentDLCAppConfigOpt = Some(dlcAppConfig)
-    ()
-  }
-
-  @volatile private var currentWalletAppConfigOpt: Option[WalletAppConfig] =
-    None
-
-  @volatile private var currentDLCAppConfigOpt: Option[DLCAppConfig] =
-    None
-
-  protected def stopOldWalletAppConfig(
-      newWalletConfig: WalletAppConfig
-  ): Future[Unit] = {
-    currentWalletAppConfigOpt match {
-      case Some(current) =>
-        // stop the old config
-        current
-          .stop()
-          .map(_ => {
-            currentWalletAppConfigOpt = Some(newWalletConfig)
-          })
-      case None =>
-        for {
-          _ <- conf.walletConf.stop()
-        } yield {
-          currentWalletAppConfigOpt = Some(newWalletConfig)
-        }
+  /** Stops the wallet and dlc configs of a session that has been swapped out.
+    * Before the first load the server's startup configs are the ones in use.
+    */
+  private def closeConfigs(prevOpt: Option[WalletSession]): Future[Unit] = {
+    val (walletConfig, dlcConfig) = prevOpt match {
+      case Some(prev) => (prev.walletConf, prev.dlcConf)
+      case None       => (conf.walletConf, conf.dlcConf)
     }
-  }
-
-  protected def stopOldDLCAppConfig(
-      newDlcConfig: DLCAppConfig
-  ): Future[Unit] = {
-    currentDLCAppConfigOpt match {
-      case Some(current) =>
-        // stop the old config
-        current
-          .stop()
-          .map(_ => {
-            currentDLCAppConfigOpt = Some(newDlcConfig)
-          })
-      case None =>
-        for {
-          _ <- conf.walletConf.stop()
-        } yield {
-          currentDLCAppConfigOpt = Some(newDlcConfig)
-        }
-    }
-  }
-
-  override def stop(): Future[Unit] = {
-    val rescanStopF = rescanStateOpt match {
-      case Some(rescanState) => rescanState.stop()
-      case None              => Future.unit
-    }
-
-    val walletStopF = rescanStopF.flatMap { _ =>
-      currentWalletAppConfigOpt match {
-        case Some(w) => w.stop()
-        case None    => Future.unit
-      }
-    }
-    val dlcStopF = rescanStopF.flatMap { _ =>
-      currentDLCAppConfigOpt match {
-        case Some(d) => d.stop()
-        case None    => Future.unit
-      }
-    }
-
     for {
-      _ <- rescanStopF
-      _ <- walletStopF
-      _ <- dlcStopF
+      _ <- walletConfig.stop()
+      _ <- dlcConfig.stop()
+    } yield ()
+  }
+
+  override def stop(): Future[Unit] = serialized {
+    val sessionOpt = sessionRef.getAndSet(None)
+    for {
+      _ <- stopRescan(sessionOpt)
+      _ <- sessionOpt match {
+        case Some(s) =>
+          for {
+            _ <- s.walletConf.stop()
+            _ <- s.dlcConf.stop()
+          } yield ()
+        case None => Future.unit
+      }
     } yield {
       logger.info(s"DLCWalletLoaderApi stopped")
       ()
@@ -287,11 +306,11 @@ sealed trait DLCWalletLoaderApi
       chainQueryApi: ChainQueryApi,
       nodeApi: NodeApi,
       createCallbacks: DLCNeutrinoHDWalletApi => Future[T])
-      : Future[(WalletHolder, WalletAppConfig, DLCAppConfig)] = {
+      : Future[(WalletHolder, WalletAppConfig, DLCAppConfig)] = serialized {
     logger.info(s"Beginning to load=$walletNameOpt")
-
+    val prevOpt = sessionRef.get()
     for {
-      _ <- stopRescan()
+      _ <- stopRescan(prevOpt)
       _ <- stopNodeCallbacks(conf.callBacks)
       (dlcWallet, walletConfig, dlcConfig) <- loadWallet(
         chainQueryApi = chainQueryApi,
@@ -299,11 +318,14 @@ sealed trait DLCWalletLoaderApi
         walletNameOpt = walletNameOpt,
         aesPasswordOpt = aesPasswordOpt
       )
-      _ <- stopOldWalletAppConfig(newWalletConfig = walletConfig)
-      _ <- stopOldDLCAppConfig(newDlcConfig = dlcConfig)
       nodeCallbacks <- createCallbacks(dlcWallet)
       _ = conf.replaceCallbacks(nodeCallbacks)
+      // swap in the new wallet before closing the old configs, so requests
+      // never reach a wallet whose database has already been closed
+      _ = sessionRef.set(
+        Some(WalletSession(dlcWallet, walletConfig, dlcConfig, None)))
       _ <- walletHolder.replaceWallet(dlcWallet)
+      _ <- closeConfigs(prevOpt)
       _ <- updateWalletName(walletNameOpt)
       rescanState <- restartRescanIfNeeded(dlcWallet.rescanHandling)
       _ = setRescanState(rescanState)
@@ -312,6 +334,20 @@ sealed trait DLCWalletLoaderApi
       (walletHolder, walletConfig, dlcConfig)
     }
   }
+}
+
+/** A loaded wallet and the configs it was started with
+  *
+  * @param rescanOpt
+  *   the rescan running against this wallet, if any. We don't persist rescan
+  *   state anywhere else.
+  */
+case class WalletSession(
+    wallet: DLCNeutrinoHDWalletApi,
+    walletConf: WalletAppConfig,
+    dlcConf: DLCAppConfig,
+    rescanOpt: Option[RescanState.RescanStarted]) {
+  def kmConf: KeyManagerAppConfig = walletConf.kmConf
 }
 
 case class DLCWalletNeutrinoBackendLoader(
