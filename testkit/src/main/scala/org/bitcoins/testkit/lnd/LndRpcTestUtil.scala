@@ -24,10 +24,12 @@ import org.bitcoins.testkit.util.{FileUtil, TestkitBinaries}
 
 import java.io.{File, PrintWriter}
 import java.net.{InetSocketAddress, URI}
-import java.nio.file.Path
+import java.nio.file.{Files, Path}
 import scala.concurrent.duration.DurationInt
 import scala.concurrent.{ExecutionContext, Future}
-import scala.util.Properties
+import scala.jdk.CollectionConverters.*
+import scala.util.control.NonFatal
+import scala.util.{Failure, Properties, Success, Try}
 
 trait LndRpcTestUtil extends BitcoinSLogger {
 
@@ -89,7 +91,7 @@ trait LndRpcTestUtil extends BitcoinSLogger {
        |norest=true
        |accept-keysend=true
        |accept-amp=true
-       |debuglevel=critical
+       |debuglevel=info
        |historicalsyncinterval=1s
        |trickledelay=1000
        |listen=127.0.0.1:$port
@@ -192,6 +194,45 @@ trait LndRpcTestUtil extends BitcoinSLogger {
       throw err
     }
     shutdownF
+  }
+
+  /** Stops an lnd that a test fixture started, without failing.
+    *
+    * A failure in fixture teardown aborts the whole test suite, even though the
+    * test itself passed. If lnd cannot be stopped cleanly over rpc (for example
+    * because it already exited), we log why, along with the end of lnd's log,
+    * and kill the process instead.
+    */
+  def stopInTeardown(lnd: LndRpcClient)(implicit
+      ec: ExecutionContext): Future[Unit] = {
+    lnd
+      .stop()
+      .map(_ => ())
+      .recoverWith { case NonFatal(err) =>
+        logger.warn(
+          s"Failed to stop lnd cleanly, killing the process instead. " +
+            s"rpcUri=${lnd.instance.rpcUri} processAlive=${lnd.isAlive()}\n" +
+            s"Last lines of lnd's log:\n${lndLogTail(lnd)}",
+          err
+        )
+        lnd.stopBinary().recover { case NonFatal(killErr) =>
+          logger.warn(s"Failed to kill lnd process", killErr)
+        }
+      }
+  }
+
+  private def lndLogTail(lnd: LndRpcClient): String = {
+    val numLines = 50
+    lnd.instance match {
+      case local: LndInstanceLocal =>
+        val logFile = local.logFile
+        Try(Files.readAllLines(logFile).asScala.takeRight(numLines)) match {
+          case Success(lines) => lines.mkString("\n")
+          case Failure(err)   => s"<could not read $logFile: $err>"
+        }
+      case _: LndInstanceRemote =>
+        "<remote lnd instance, no local log>"
+    }
   }
 
   def connectLNNodes(client: LndRpcClient, otherClient: LndRpcClient)(implicit

@@ -29,9 +29,7 @@ trait LndFixture extends BitcoinSFixture with CachedBitcoindV29 {
         } yield lnd
       },
       { lnd =>
-        for {
-          _ <- lnd.stop()
-        } yield ()
+        LndRpcTestUtil.stopInTeardown(lnd)
       }
     )(test)
   }
@@ -57,9 +55,12 @@ trait DualLndFixture extends BitcoinSFixture with CachedBitcoindV29 {
       },
       { param =>
         val (_, lndA, lndB) = param
+        // stop both even if one of them already exited
+        val stopAF = LndRpcTestUtil.stopInTeardown(lndA)
+        val stopBF = LndRpcTestUtil.stopInTeardown(lndB)
         for {
-          _ <- lndA.stop()
-          _ <- lndB.stop()
+          _ <- stopAF
+          _ <- stopBF
         } yield ()
       }
     )(test)
@@ -104,9 +105,7 @@ trait RemoteLndFixture extends BitcoinSFixture with CachedBitcoindV29 {
         } yield remoteLnd
       },
       { lnd =>
-        for {
-          _ <- lnd.stop()
-        } yield ()
+        LndRpcTestUtil.stopInTeardown(lnd)
       }
     )(test)
   }
