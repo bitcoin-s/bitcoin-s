@@ -185,6 +185,11 @@ class BitcoinSServerMain(override val serverArgParser: ServerArgParser)(implicit
       walletCreationTimeOpt = Some(creationTime)
     )(chainConf, system)
 
+    val tuple = buildWsSource
+
+    val wsQueue: SourceQueueWithComplete[WsNotification[?]] = tuple._1
+    val wsSource: Source[WsNotification[?], NotUsed] = tuple._2
+
     // get our wallet
     val walletHolder = WalletHolder.empty
     val neutrinoWalletLoaderF = {
@@ -194,17 +199,13 @@ class BitcoinSServerMain(override val serverArgParser: ServerArgParser)(implicit
         val l = DLCWalletNeutrinoBackendLoader(
           walletHolder,
           chainApi,
-          nodeApi = node
+          nodeApi = node,
+          sessionCallbacks = buildWalletSessionCallbacks(wsQueue)
         )
         walletLoaderApiOpt = Some(l)
         l
       }
     }
-
-    val tuple = buildWsSource
-
-    val wsQueue: SourceQueueWithComplete[WsNotification[?]] = tuple._1
-    val wsSource: Source[WsNotification[?], NotUsed] = tuple._2
 
     val torCallbacks = WebsocketUtil.buildTorCallbacks(wsQueue)
     torConf.addCallbacks(torCallbacks)
@@ -238,8 +239,8 @@ class BitcoinSServerMain(override val serverArgParser: ServerArgParser)(implicit
     }
 
     val callbacksF: Future[Unit] = for {
-      (_, walletConfig, dlcConfig) <- configuredWalletF
-    } yield buildNeutrinoCallbacks(wsQueue, chainApi, walletConfig, dlcConfig)
+      _ <- configuredWalletF
+    } yield buildNeutrinoCallbacks(wsQueue, chainApi)
 
     val dlcNodeF = for {
       (wallet, _, _) <- configuredWalletF
@@ -289,21 +290,22 @@ class BitcoinSServerMain(override val serverArgParser: ServerArgParser)(implicit
     } yield ()
   }
 
+  /** Websocket callbacks for each wallet the loader loads */
+  private def buildWalletSessionCallbacks(
+      wsQueue: SourceQueueWithComplete[WsNotification[?]]
+  ): WalletSessionCallbacks = {
+    WalletSessionCallbacks(
+      wallet = WebsocketUtil.buildWalletCallbacks(wsQueue, _),
+      dlcWallet = _ => WebsocketUtil.buildDLCWalletCallbacks(wsQueue)
+    )
+  }
+
   private def buildNeutrinoCallbacks(
       wsQueue: SourceQueueWithComplete[WsNotification[?]],
-      chainApi: ChainApi,
-      walletConf: WalletAppConfig,
-      dlcConf: DLCAppConfig
+      chainApi: ChainApi
   ): Unit = {
     val chainCallbacks = WebsocketUtil.buildChainCallbacks(wsQueue, chainApi)
     chainConf.addCallbacks(chainCallbacks)
-
-    val walletCallbacks =
-      WebsocketUtil.buildWalletCallbacks(wsQueue, walletConf.walletName)
-    walletConf.addCallbacks(walletCallbacks)
-
-    val dlcWalletCallbacks = WebsocketUtil.buildDLCWalletCallbacks(wsQueue)
-    dlcConf.addCallbacks(dlcWalletCallbacks)
 
     val torCallbacks = WebsocketUtil.buildTorCallbacks(wsQueue)
     torConf.addCallbacks(torCallbacks)
@@ -412,7 +414,8 @@ class BitcoinSServerMain(override val serverArgParser: ServerArgParser)(implicit
           walletHolder = walletHolder,
           bitcoind = bitcoind,
           nodeApi = bitcoind,
-          feeProvider = feeProvider
+          feeProvider = feeProvider,
+          sessionCallbacks = buildWalletSessionCallbacks(wsQueue)
         )
 
         walletLoaderApiOpt = Some(l)
@@ -459,14 +462,8 @@ class BitcoinSServerMain(override val serverArgParser: ServerArgParser)(implicit
           serverCmdLineArgs = serverArgParser,
           wsSource = wsSource
         )
-        walletName <- walletNameF
-        walletCallbacks = WebsocketUtil.buildWalletCallbacks(
-          wsQueue,
-          walletName
-        )
         chainCallbacks <- chainCallbacksF
-        (wallet, walletConfig, dlcConfig) <- walletF
-        _ = walletConfig.addCallbacks(walletCallbacks)
+        (wallet, _, _) <- walletF
 
         bitcoindSyncState <- syncWalletWithBitcoindAndStartPolling(
           bitcoind,
@@ -477,8 +474,6 @@ class BitcoinSServerMain(override val serverArgParser: ServerArgParser)(implicit
         _ = {
           bitcoindSyncStateOpt = Some(bitcoindSyncState)
         }
-        dlcWalletCallbacks = WebsocketUtil.buildDLCWalletCallbacks(wsQueue)
-        _ = dlcConfig.addCallbacks(dlcWalletCallbacks)
         dlcNodeCallbacks = WebsocketUtil.buildDLCNodeCallbacks(wsQueue)
         _ = dlcNodeConf.addCallbacks(dlcNodeCallbacks)
         _ <- startedTorConfigF

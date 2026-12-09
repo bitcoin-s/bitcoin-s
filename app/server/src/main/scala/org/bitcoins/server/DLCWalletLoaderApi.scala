@@ -12,11 +12,13 @@ import org.bitcoins.core.util.StartStopAsync
 import org.bitcoins.core.wallet.rescan.RescanState
 import org.bitcoins.crypto.AesPassword
 import org.bitcoins.dlc.wallet.DLCAppConfig
+import org.bitcoins.dlc.wallet.callback.DLCWalletCallbacks
 import org.bitcoins.keymanager.config.KeyManagerAppConfig
 import org.bitcoins.node.models.NodeStateDescriptorDAO
 import org.bitcoins.rpc.client.common.BitcoindRpcClient
 import org.bitcoins.server.util.CallbackUtil
 import org.bitcoins.wallet.WalletHolder
+import org.bitcoins.wallet.callback.WalletCallbacks
 import org.bitcoins.wallet.config.WalletAppConfig
 
 import java.util.concurrent.atomic.AtomicReference
@@ -38,6 +40,9 @@ sealed trait DLCWalletLoaderApi
   implicit private def ec: ExecutionContext = system.dispatcher
 
   def walletHolder: WalletHolder
+
+  /** Callbacks registered on the configs of every wallet this loader loads */
+  def sessionCallbacks: WalletSessionCallbacks
 
   /** Determine if a wallet has been loaded */
   def isWalletLoaded: Boolean = walletHolder.isInitialized
@@ -66,12 +71,23 @@ sealed trait DLCWalletLoaderApi
         walletName,
         aesPasswordOpt
       )
-      _ <- walletConfig.start()
-      _ <- dlcConfig.start()
-      dlcWallet <- dlcConfig.createDLCWallet(
-        nodeApi = nodeApi,
-        chainQueryApi = chainQueryApi
-      )(using walletConfig)
+      dlcWallet <- {
+        for {
+          _ <- walletConfig.start()
+          _ <- dlcConfig.start()
+          dlcWallet <- dlcConfig.createDLCWallet(
+            nodeApi = nodeApi,
+            chainQueryApi = chainQueryApi
+          )(using walletConfig)
+        } yield dlcWallet
+      }.recoverWith { case err =>
+        // don't leak the configs (and their callbacks) of a failed load
+        val stopF = for {
+          _ <- walletConfig.stop()
+          _ <- dlcConfig.stop()
+        } yield ()
+        stopF.transformWith(_ => Future.failed(err))
+      }
     } yield (dlcWallet, dlcWallet.walletConfig, dlcWallet.dlcConfig)
   }
 
@@ -101,6 +117,12 @@ sealed trait DLCWalletLoaderApi
 
       walletConfig = conf.walletConf.copy(kmConfOpt = Some(kmConfig))
       dlcConfig = conf.dlcConf.copy(walletConfigOpt = Some(walletConfig))
+      // register before the wallet is created, parts of the wallet capture
+      // walletConfig.callBacks when they are constructed
+      _ = walletConfig.addCallbacks(
+        sessionCallbacks.wallet(walletConfig.walletName))
+      _ = dlcConfig.addCallbacks(
+        sessionCallbacks.dlcWallet(walletConfig.walletName))
       _ = require(
         walletConfig.walletName == dlcConfig.walletName,
         s"Wallet name in wallet config and dlc config must match, got walletConfig=${walletConfig.walletName} dlcConfig=${dlcConfig.walletName}"
@@ -346,6 +368,21 @@ sealed trait DLCWalletLoaderApi
     }
 }
 
+/** Builds the callbacks to register on a loaded wallet's configs, given the
+  * wallet's name. A new set is built for every load because each config owns
+  * its callbacks and stops them when it is stopped.
+  */
+case class WalletSessionCallbacks(
+    wallet: String => WalletCallbacks,
+    dlcWallet: String => DLCWalletCallbacks)
+
+object WalletSessionCallbacks {
+
+  val empty: WalletSessionCallbacks =
+    WalletSessionCallbacks(_ => WalletCallbacks.empty,
+                           _ => DLCWalletCallbacks.empty)
+}
+
 /** A loaded wallet and the configs it was started with
   *
   * @param rescanOpt
@@ -363,7 +400,8 @@ case class WalletSession(
 case class DLCWalletNeutrinoBackendLoader(
     walletHolder: WalletHolder,
     chainQueryApi: ChainQueryApi,
-    nodeApi: NodeApi
+    nodeApi: NodeApi,
+    sessionCallbacks: WalletSessionCallbacks = WalletSessionCallbacks.empty
 )(implicit
     override val conf: BitcoinSAppConfig,
     override val system: ActorSystem
@@ -398,7 +436,8 @@ case class DLCWalletBitcoindBackendLoader(
     walletHolder: WalletHolder,
     bitcoind: BitcoindRpcClient,
     nodeApi: NodeApi,
-    feeProvider: FeeRateApi
+    feeProvider: FeeRateApi,
+    sessionCallbacks: WalletSessionCallbacks = WalletSessionCallbacks.empty
 )(implicit
     override val conf: BitcoinSAppConfig,
     override val system: ActorSystem
