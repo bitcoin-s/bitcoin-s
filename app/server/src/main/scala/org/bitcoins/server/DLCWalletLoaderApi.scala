@@ -401,7 +401,7 @@ case class DLCWalletNeutrinoBackendLoader(
     walletHolder: WalletHolder,
     chainQueryApi: ChainQueryApi,
     nodeApi: NodeApi,
-    sessionCallbacks: WalletSessionCallbacks = WalletSessionCallbacks.empty
+    sessionCallbacks: WalletSessionCallbacks
 )(implicit
     override val conf: BitcoinSAppConfig,
     override val system: ActorSystem
@@ -437,7 +437,7 @@ case class DLCWalletBitcoindBackendLoader(
     bitcoind: BitcoindRpcClient,
     nodeApi: NodeApi,
     feeProvider: FeeRateApi,
-    sessionCallbacks: WalletSessionCallbacks = WalletSessionCallbacks.empty
+    sessionCallbacks: WalletSessionCallbacks
 )(implicit
     override val conf: BitcoinSAppConfig,
     override val system: ActorSystem
