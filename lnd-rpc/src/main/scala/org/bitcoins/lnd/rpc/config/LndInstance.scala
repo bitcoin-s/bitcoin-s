@@ -36,6 +36,13 @@ case class LndInstanceLocal(
     .resolve(LndInstanceLocal.getNetworkDirName(network))
     .resolve("admin.macaroon")
 
+  /** Where lnd writes its log file */
+  def logFile: Path = datadir
+    .resolve("logs")
+    .resolve("bitcoin")
+    .resolve(LndInstanceLocal.getNetworkDirName(network))
+    .resolve("lnd.log")
+
   private var macaroonOpt: Option[String] = None
 
   override def macaroon: String = {

@@ -35,6 +35,9 @@
 
     <logger name="org.bitcoins.server" level="WARN"/>
 
+    <!-- so lnd teardown problems in fixtures show up in CI logs -->
+    <logger name="org.bitcoins.testkit.lnd" level="WARN"/>
+
     <!-- see what slick is compiling to in sql -->
     <logger name="slick" level="OFF"/>
 
