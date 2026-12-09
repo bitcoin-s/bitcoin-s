@@ -367,6 +367,8 @@ object CommonSettings {
       "io.micrometer.observation.aop" -> "org.aspectj",
       "io.micrometer.core.instrument.binder.cache" -> "javax.cache",
       "io.micrometer.core.instrument.binder.cache" -> "net.sf.ehcache",
+      // micrometer-core 1.18.0 added an optional Hazelcast cache binder
+      "io.micrometer.core.instrument.binder.cache" -> "com.hazelcast.config",
       "io.micrometer.core.instrument.binder.db" -> "org.jooq",
       "io.micrometer.core.instrument.binder.http" -> "jakarta.servlet",
       "io.micrometer.core.instrument.binder.httpcomponents" -> "org.apache.http",
