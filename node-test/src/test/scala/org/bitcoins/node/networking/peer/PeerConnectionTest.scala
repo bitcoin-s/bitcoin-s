@@ -16,7 +16,6 @@ import org.bitcoins.chain.config.ChainAppConfig
 import org.bitcoins.core.api.node.Peer
 import org.bitcoins.core.number.UInt64
 import org.bitcoins.core.p2p.{NetworkMessage, PingMessage}
-import org.bitcoins.core.util.NetworkUtil
 import org.bitcoins.node.NodeStreamMessage
 import org.bitcoins.node.config.NodeAppConfig
 import org.bitcoins.server.BitcoinSAppConfig
@@ -31,7 +30,7 @@ import scala.concurrent.duration.DurationInt
 class PeerConnectionTest extends NodeUnitTest {
   case class TestHelper(
       peerConnection: PeerConnection,
-      serverBindingF: Future[Tcp.ServerBinding],
+      serverBinding: Tcp.ServerBinding,
       outboundMessagesF: Future[Seq[NetworkMessage]],
       aggregateInboundQueue: SourceQueueWithComplete[NodeStreamMessage])
   override protected def getFreshConfig: BitcoinSAppConfig =
@@ -48,13 +47,13 @@ class PeerConnectionTest extends NodeUnitTest {
   it must "relay and consume information over a peer connection" in { param =>
     val test: (ChainAppConfig, NodeAppConfig) => Future[Assertion] = {
       case (chainAppConfig: ChainAppConfig, nodeAppConfig: NodeAppConfig) =>
-        val testHelper =
-          setupPeerConnection()(using chainAppConfig, nodeAppConfig)
-        val pc = testHelper.peerConnection
-        val serverBindingF = testHelper.serverBindingF
-        val messagesF = testHelper.outboundMessagesF
         for {
-          serverBinding <- serverBindingF
+          testHelper <- setupPeerConnection()(
+            using chainAppConfig,
+            nodeAppConfig)
+          pc = testHelper.peerConnection
+          serverBinding = testHelper.serverBinding
+          messagesF = testHelper.outboundMessagesF
           _ <- pc.connect()
           _ <- AsyncUtil.nonBlockingSleep(2.second)
           _ <- pc.disconnect()
@@ -71,13 +70,13 @@ class PeerConnectionTest extends NodeUnitTest {
   it must "send a lot of outbound messages" in { param =>
     val test: (ChainAppConfig, NodeAppConfig) => Future[Assertion] = {
       case (chainAppConfig: ChainAppConfig, nodeAppConfig: NodeAppConfig) =>
-        val testHelper =
-          setupPeerConnection()(using chainAppConfig, nodeAppConfig)
-        val pc = testHelper.peerConnection
-        val serverBindingF = testHelper.serverBindingF
-        val messagesF = testHelper.outboundMessagesF
         for {
-          serverBinding <- serverBindingF
+          testHelper <- setupPeerConnection()(
+            using chainAppConfig,
+            nodeAppConfig)
+          pc = testHelper.peerConnection
+          serverBinding = testHelper.serverBinding
+          messagesF = testHelper.outboundMessagesF
           _ <- pc.connect()
           pings <- sendAlotOfPings(PeerConnection.outboundBufferSize * 10, pc)
           _ <- AsyncUtil.nonBlockingSleep(2.second)
@@ -93,20 +92,16 @@ class PeerConnectionTest extends NodeUnitTest {
 
   private def setupPeerConnection()(implicit
       chainAppConfig: ChainAppConfig,
-      nodeAppConfig: NodeAppConfig): TestHelper = {
+      nodeAppConfig: NodeAppConfig): Future[TestHelper] = {
     val (aggregateInboundQueue, aggregateInboundSource) =
       BackpressureSourceQueue
         .source[NodeStreamMessage](1024)
         .preMaterialize()
 
-    val socket =
-      InetSocketAddress.createUnresolved("127.0.0.1", NetworkUtil.randomPort())
-    val peer: Peer = Peer(socket, None, None)
-
+    // port 0 lets the OS pick a free port, the peer connects to whatever we got
     val serverSource
         : Source[Tcp.IncomingConnection, Future[Tcp.ServerBinding]] =
-      Tcp().bind(peer.socket.getHostString, peer.port)
-    val pc = PeerConnection(peer, aggregateInboundQueue)
+      Tcp().bind("127.0.0.1", 0)
 
     val connSink: Sink[Tcp.IncomingConnection, Future[Seq[NetworkMessage]]] =
       Sink.foldAsync(Seq.empty[NetworkMessage]) {
@@ -127,12 +122,18 @@ class PeerConnectionTest extends NodeUnitTest {
          outboundMessagesF: Future[Seq[NetworkMessage]]) = serverSource
       .toMat(connSink)(Keep.both)
       .run()
-    TestHelper(
-      peerConnection = pc,
-      serverBindingF = serverBindingF,
-      outboundMessagesF = outboundMessagesF,
-      aggregateInboundQueue = aggregateInboundQueue
-    )
+    serverBindingF.map { serverBinding =>
+      val socket =
+        InetSocketAddress.createUnresolved("127.0.0.1",
+                                           serverBinding.localAddress.getPort)
+      val peer: Peer = Peer(socket, None, None)
+      TestHelper(
+        peerConnection = PeerConnection(peer, aggregateInboundQueue),
+        serverBinding = serverBinding,
+        outboundMessagesF = outboundMessagesF,
+        aggregateInboundQueue = aggregateInboundQueue
+      )
+    }
   }
 
   private def sendAlotOfPings(

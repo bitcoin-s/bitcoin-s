@@ -7,7 +7,6 @@ import org.bitcoins.core.protocol.BigSizeUInt
 import org.bitcoins.core.protocol.dlc.models.DLCState
 import org.bitcoins.core.protocol.tlv.{LnMessage, SendOfferTLV}
 import org.bitcoins.core.wallet.fee.SatoshisPerVirtualByte
-import org.bitcoins.rpc.util.RpcUtil
 import org.bitcoins.testkit.async.TestAsyncUtil
 import org.bitcoins.testkit.wallet.BitcoinSDualWalletTest
 import org.bitcoins.testkit.wallet.DLCWalletUtil._
@@ -41,16 +40,14 @@ class DLCNegotiationTest extends BitcoinSDualWalletTest {
     (fundedDLCWallets: (FundedDLCWallet, FundedDLCWallet)) =>
       val walletA = fundedDLCWallets._1.wallet
       val walletB = fundedDLCWallets._2.wallet
-      val port = RpcUtil.randomPort
+      // port 0 lets the OS pick a free port, we connect to whatever we got
       val bindAddress =
-        new InetSocketAddress("0.0.0.0", port)
-      val connectAddress =
-        InetSocketAddress.createUnresolved("127.0.0.1", port)
+        new InetSocketAddress("0.0.0.0", 0)
 
       val handlerP = Promise[ActorRef]()
 
       for {
-        _ <- DLCServer.bind(
+        (boundAddress, _) <- DLCServer.bind(
           dlcWalletApi = walletA,
           bindAddress = bindAddress,
           targets = Vector(),
@@ -59,7 +56,9 @@ class DLCNegotiationTest extends BitcoinSDualWalletTest {
           handleWriteError = handleWriteErrorFn
         )
         _ <- DLCClient.connect(
-          Peer(connectAddress, socks5ProxyParams = None),
+          Peer(InetSocketAddress.createUnresolved("127.0.0.1",
+                                                  boundAddress.getPort),
+               socks5ProxyParams = None),
           walletB,
           walletB.incomingOfferHandling,
           Some(handlerP),
@@ -109,18 +108,16 @@ class DLCNegotiationTest extends BitcoinSDualWalletTest {
     (fundedDLCWallets: (FundedDLCWallet, FundedDLCWallet)) =>
       val walletA = fundedDLCWallets._1.wallet
       val walletB = fundedDLCWallets._2.wallet
-      val port = RpcUtil.randomPort
+      // port 0 lets the OS pick a free port, we connect to whatever we got
       val bindAddress =
-        new InetSocketAddress("0.0.0.0", port)
-      val connectAddress =
-        InetSocketAddress.createUnresolved("127.0.0.1", port)
+        new InetSocketAddress("0.0.0.0", 0)
 
       val handlerP = Promise[ActorRef]()
       val okP = Promise[ByteVector]()
       val errorP = Promise[ByteVector]()
 
       for {
-        _ <- DLCServer.bind(
+        (boundAddress, _) <- DLCServer.bind(
           walletA,
           bindAddress,
           Vector(),
@@ -129,7 +126,9 @@ class DLCNegotiationTest extends BitcoinSDualWalletTest {
           handleWriteError = handleWriteErrorFn
         )
         _ <- DLCClient.connect(
-          Peer(connectAddress, socks5ProxyParams = None),
+          Peer(InetSocketAddress.createUnresolved("127.0.0.1",
+                                                  boundAddress.getPort),
+               socks5ProxyParams = None),
           walletB,
           walletB.incomingOfferHandling,
           Some(handlerP),

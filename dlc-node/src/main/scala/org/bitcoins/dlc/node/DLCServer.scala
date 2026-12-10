@@ -119,7 +119,21 @@ object DLCServer extends BitcoinSLogger {
 
     val promise = Promise[InetSocketAddress]()
 
-    for {
+    val actorRef = system.actorOf(
+      props(
+        dlcWalletApi,
+        bindAddress,
+        Some(promise),
+        dataHandlerFactory,
+        handleWrite,
+        handleWriteError
+      )
+    )
+
+    val resultF = for {
+      boundAddress <- promise.future
+      // set up the hidden service after binding so it points at the port we
+      // actually got, which differs from bindAddress when its port is 0
       onionAddress <- torParams match {
         case Some(params) =>
           TorController
@@ -127,7 +141,7 @@ object DLCServer extends BitcoinSLogger {
               params.controlAddress,
               params.authentication,
               params.privateKeyPath,
-              bindAddress.getPort,
+              boundAddress.getPort,
               targets.map(ip => s"${ip.getHostString}:${ip.getPort}")
             )
             .map(Some(_))
@@ -137,21 +151,16 @@ object DLCServer extends BitcoinSLogger {
           )
           Future.successful(None)
       }
-      actorRef = system.actorOf(
-        props(
-          dlcWalletApi,
-          bindAddress,
-          Some(promise),
-          dataHandlerFactory,
-          handleWrite,
-          handleWriteError
-        )
-      )
-      boundAddress <- promise.future
     } yield {
       val addr = onionAddress.getOrElse(boundAddress)
 
       (addr, actorRef)
+    }
+
+    resultF.recoverWith { case err =>
+      // don't leave the server listening if the hidden service setup failed
+      system.stop(actorRef)
+      Future.failed(err)
     }
   }
 }

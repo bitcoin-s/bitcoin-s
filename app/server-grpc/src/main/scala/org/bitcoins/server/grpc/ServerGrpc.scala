@@ -81,7 +81,11 @@ class ServerGrpc(
       )
     }
   }
-  def getPort: Int = port
+
+  /** The port the server is listening on once started, otherwise the configured
+    * port. These differ when the configured port is 0.
+    */
+  def getPort: Int = localAddressOpt.map(_.getPort).getOrElse(port)
   private val commonImpl = new CommonGrpcRoutes(datadir)
   private val chainImpl =
     new ChainGrpcRoutes(chainApi, network, startedTorConfigF)

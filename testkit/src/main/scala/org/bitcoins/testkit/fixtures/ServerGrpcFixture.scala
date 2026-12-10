@@ -6,7 +6,6 @@ import org.bitcoins.core.config.{BitcoinNetwork, RegTest}
 import org.bitcoins.dlc.node.DLCNode
 import org.bitcoins.dlc.wallet.DLCWallet
 import org.bitcoins.node.Node
-import org.bitcoins.rpc.util.RpcUtil
 import org.bitcoins.server.BitcoinSAppConfig
 import org.bitcoins.server.grpc.{
   ChainRoutesClient,
@@ -34,6 +33,7 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
       chainApi: ChainApi,
       nodeApi: Node,
       walletApi: DLCWallet,
+      dlcNode: DLCNode,
       appConfig: BitcoinSAppConfig)
 
   type GrpcClient <: PekkoGrpcClient
@@ -45,34 +45,42 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
       Vector.empty
     )
   }
+  private type ServerPackage =
+    (ServerGrpc, ChainApi, Node, DLCWallet, DLCNode, BitcoinSAppConfig)
+
+  /** The server binds port 0 so the OS picks a free port atomically, so the
+    * client can only be built once the server has started and we know which
+    * port it got.
+    */
   private def buildClient[T <: PekkoGrpcClient](
       host: String,
-      port: Int,
       build: GrpcClientSettings => T,
-      serverPackageF: Future[
-        (ServerGrpc, ChainApi, Node, DLCWallet, BitcoinSAppConfig)])
+      serverPackageF: Future[ServerPackage])
       : Future[GrpcClientServerFixture[T]] = {
-    val clientSettings = GrpcClientSettings
-      .connectToServiceAt(host, port)
-      .withTls(false)
-    val client: T = build(clientSettings)
     for {
-      (server, chainApi, nodeApi, walletApi, appConfig) <- serverPackageF
+      (server, chainApi, nodeApi, walletApi, dlcNode, appConfig) <-
+        serverPackageF
       _ <- server.start()
-    } yield GrpcClientServerFixture(client,
-                                    server,
-                                    chainApi,
-                                    nodeApi,
-                                    walletApi,
-                                    appConfig)
+    } yield {
+      val clientSettings = GrpcClientSettings
+        .connectToServiceAt(host, server.getPort)
+        .withTls(false)
+      val client: T = build(clientSettings)
+      GrpcClientServerFixture(client,
+                              server,
+                              chainApi,
+                              nodeApi,
+                              walletApi,
+                              dlcNode,
+                              appConfig)
+    }
   }
 
   private def buildGrpcServer(
       tmpDir: java.io.File,
       host: String,
-      port: Int,
-      rpcPassword: String = "")(implicit appConfig: BitcoinSAppConfig)
-      : Future[(ServerGrpc, ChainApi, Node, DLCWallet, BitcoinSAppConfig)] = {
+      rpcPassword: String)(implicit
+      appConfig: BitcoinSAppConfig): Future[ServerPackage] = {
     val neutrinoNodeF = cachedBitcoindWithFundsF
       .flatMap(createNeutrinoNodeConnectedToBitcoindCached(_)(appConfig))
     for {
@@ -82,7 +90,8 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
         nodeApi = neutrinoNode.node,
         chainQueryApi = chainApi
       )(using appConfig, system)
-      // a real DLCNode listening on the (random) port from the test config.
+      // a real DLCNode listening on an OS-assigned port (the test config uses
+      // port 0).
       // ServerGrpc.stop() stops it.
       dlcNode = DLCNode(walletApi)(using system, appConfig.dlcNodeConf)
       dlcNodeStartedF = dlcNode.start()
@@ -93,7 +102,7 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
       server = new ServerGrpc(
         tmpDir.toPath,
         host,
-        port,
+        0,
         rpcPassword = rpcPassword,
         chainApi = chainApi,
         network = network,
@@ -103,21 +112,20 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
       )
       bitcoind <- cachedBitcoindWithFundsF
       _ <- NodeTestUtil.awaitAllSync(neutrinoNode.node, bitcoind)
-    } yield (server, chainApi, neutrinoNode.node, walletApi, appConfig)
+    } yield (server, chainApi, neutrinoNode.node, walletApi, dlcNode, appConfig)
   }
 
   def withCommonRoutesClient(
       test: OneArgAsyncTest,
       rpcPassword: String = ""): FutureOutcome = {
-    val port = RpcUtil.randomPort
     val host = "localhost"
     val config = getFreshConfig
     val serverPackageF =
-      buildGrpcServer(FileUtil.tmpDir(), host, port, rpcPassword = rpcPassword)(
+      buildGrpcServer(FileUtil.tmpDir(), host, rpcPassword = rpcPassword)(
         config)
     val build: () => Future[GrpcClientServerFixture[CommonRoutesClient]] =
       () => {
-        buildClient(host, port, CommonRoutesClient.apply, serverPackageF)
+        buildClient(host, CommonRoutesClient.apply, serverPackageF)
       }
 
     makeDependentFixture[GrpcClientServerFixture[CommonRoutesClient]](
@@ -126,24 +134,22 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
   }
 
   def withChainRoutesClient(test: OneArgAsyncTest): FutureOutcome = {
-    val port = RpcUtil.randomPort
     val host = "localhost"
     val serverPackageF =
-      buildGrpcServer(FileUtil.tmpDir(), host, port)(getFreshConfig)
+      buildGrpcServer(FileUtil.tmpDir(), host, rpcPassword = "")(getFreshConfig)
     val build: () => Future[GrpcClientServerFixture[ChainRoutesClient]] =
-      () => buildClient(host, port, ChainRoutesClient.apply, serverPackageF)
+      () => buildClient(host, ChainRoutesClient.apply, serverPackageF)
     makeDependentFixture[GrpcClientServerFixture[ChainRoutesClient]](
       build,
       destroyClientServer)(test)
   }
 
   def withNodeRoutesClient(test: OneArgAsyncTest): FutureOutcome = {
-    val port = RpcUtil.randomPort
     val host = "localhost"
     val serverPackageF =
-      buildGrpcServer(FileUtil.tmpDir(), host, port)(getFreshConfig)
+      buildGrpcServer(FileUtil.tmpDir(), host, rpcPassword = "")(getFreshConfig)
     val build: () => Future[GrpcClientServerFixture[NodeRoutesClient]] =
-      () => buildClient(host, port, NodeRoutesClient.apply, serverPackageF)
+      () => buildClient(host, NodeRoutesClient.apply, serverPackageF)
 
     makeDependentFixture[GrpcClientServerFixture[NodeRoutesClient]](
       build,
@@ -151,12 +157,11 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
   }
 
   def withDLCRoutesClient(test: OneArgAsyncTest): FutureOutcome = {
-    val port = RpcUtil.randomPort
     val host = "localhost"
     val serverPackageF =
-      buildGrpcServer(FileUtil.tmpDir(), host, port)(getFreshConfig)
+      buildGrpcServer(FileUtil.tmpDir(), host, rpcPassword = "")(getFreshConfig)
     val build: () => Future[GrpcClientServerFixture[DLCRoutesClient]] =
-      () => buildClient(host, port, DLCRoutesClient.apply, serverPackageF)
+      () => buildClient(host, DLCRoutesClient.apply, serverPackageF)
 
     makeDependentFixture[GrpcClientServerFixture[DLCRoutesClient]](
       build,
