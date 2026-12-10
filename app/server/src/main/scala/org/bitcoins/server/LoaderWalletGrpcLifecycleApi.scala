@@ -13,7 +13,10 @@ class LoaderWalletGrpcLifecycleApi(loader: DLCWalletLoaderApi)(implicit
     ec: ExecutionContext)
     extends WalletGrpcLifecycleApi {
 
-  override def kmConf: KeyManagerAppConfig = loader.conf.walletConf.kmConf
+  /** The loaded wallet's key manager config, so key manager routes act on the
+    * wallet that was loaded last, not the one the server started with
+    */
+  override def kmConf: KeyManagerAppConfig = loader.kmConf
 
   override def loadWallet(
       walletNameOpt: Option[String],

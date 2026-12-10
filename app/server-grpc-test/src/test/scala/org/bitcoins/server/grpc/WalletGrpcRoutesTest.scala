@@ -7,14 +7,11 @@ import org.bitcoins.core.protocol.BitcoinAddress
 import org.bitcoins.core.protocol.script.P2WPKHWitnessSPKV0
 import org.bitcoins.core.wallet.utxo.TxoState
 import org.bitcoins.crypto.ECPublicKey
-import org.bitcoins.core.api.commons.ArgumentSource
 import org.bitcoins.core.crypto.{ExtKeyVersion, ExtPrivateKey}
 import org.bitcoins.keymanager.WalletStorage
 import org.bitcoins.testkit.fixtures.ServerGrpcFixture
 import io.grpc.{Status, StatusRuntimeException}
 import org.scalatest.FutureOutcome
-
-import scala.jdk.CollectionConverters._
 
 class WalletGrpcRoutesTest extends ServerGrpcFixture {
   override type GrpcClient = WalletRoutesClient
@@ -561,19 +558,17 @@ class WalletGrpcRoutesTest extends ServerGrpcFixture {
     }
   }
 
-  it must "keymanagerpassphraseset and keymanagerpassphrasechange re-encrypt the seed" in {
+  it must "keymanagerpassphraseset and keymanagerpassphrasechange re-encrypt the loaded wallet's seed" in {
     case clientServer =>
       val client = clientServer.client
-      val lifecycle = clientServer.lifecycleApi
       val name = uniqueName("pw")
-      // point "the current wallet" at a throwaway seed instead of the fixture's
-      lifecycle.kmConfOverrideOpt = Some(
-        lifecycle.kmConf.copy(walletNameOverride =
-          Some(ArgumentSource.RpcArgument(name))))
-      val seedPath = lifecycle.kmConf.seedPath
       for {
         _ <- client.importSeed(
           ImportSeedRequest(walletName = Some(name), mnemonic = mnemonic))
+        // the key manager routes act on the loaded wallet, so load the
+        // throwaway one rather than changing the seed of the fixture's wallet
+        _ <- client.loadWallet(LoadWalletRequest(walletName = Some(name)))
+        seedPath = clientServer.walletLoader.kmConf.seedPath
         _ <- client.keyManagerPassphraseSet(
           KeyManagerPassphraseSetRequest(password = "first"))
         exported1 <- client.exportSeed(
@@ -589,6 +584,7 @@ class WalletGrpcRoutesTest extends ServerGrpcFixture {
                               password = Some("first"))),
           Status.Code.FAILED_PRECONDITION)
       } yield {
+        assert(seedPath.getFileName.toString.startsWith(name))
         assert(WalletStorage.seedExists(seedPath))
         assert(exported1.mnemonic == mnemonic)
         assert(exported2.mnemonic == mnemonic)
@@ -596,19 +592,22 @@ class WalletGrpcRoutesTest extends ServerGrpcFixture {
       }
   }
 
-  it must "loadwallet delegates to the wallet loader" in { case clientServer =>
-    val client = clientServer.client
-    val name = uniqueName("load")
-    client
-      .loadWallet(
-        LoadWalletRequest(walletName = Some(name),
-                          aesPassword = Some("password")))
-      .map { response =>
-        assert(response.walletName == name)
-        val requests = clientServer.lifecycleApi.loadRequests.asScala.toVector
-        assert(requests.map(_._1) == Vector(Some(name)))
-        assert(requests.head._2.exists(_.toStringSensitive == "password"))
-      }
+  it must "loadwallet loads the wallet through the wallet loader" in {
+    case clientServer =>
+      val client = clientServer.client
+      val name = uniqueName("load")
+      client
+        .loadWallet(
+          LoadWalletRequest(walletName = Some(name),
+                            aesPassword = Some("password")))
+        .map { response =>
+          assert(response.walletName == name)
+          val loaded = clientServer.walletLoader.currentSession
+          assert(loaded.map(_.kmConf.walletName).contains(name))
+          assert(
+            clientServer.walletLoader.kmConf.aesPasswordOpt
+              .exists(_.toStringSensitive == "password"))
+        }
   }
 
   it must "loadwallet rejects an invalid wallet name" in { case clientServer =>
