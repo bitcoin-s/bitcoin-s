@@ -2,6 +2,7 @@ package org.bitcoins.server.grpc
 
 import io.grpc.{Status, StatusRuntimeException}
 import org.bitcoins.core.util.EnvUtil
+import org.bitcoins.server.LoaderWalletGrpcLifecycleApi
 import org.bitcoins.testkit.chain.MockChainApi
 import org.bitcoins.testkit.dlc.MockDLCNodeApi
 import org.bitcoins.testkit.fixtures.ServerGrpcFixture
@@ -51,6 +52,7 @@ class CommonGrpcRoutesTest extends ServerGrpcFixture {
   it must "authenticate with the configured password" in { clientServer =>
     val password = "topsecret"
     val dlcNode = MockDLCNodeApi.fresh()
+    val walletApi = clientServer.walletApi
     val server = new ServerGrpc(
       datadir = FileUtil.tmpDir().toPath,
       rpchost = "localhost",
@@ -60,7 +62,10 @@ class CommonGrpcRoutesTest extends ServerGrpcFixture {
       network = network,
       startedTorConfigF = Future.unit,
       nodeApiF = Future.successful(clientServer.nodeApi),
-      dlcNodeF = Future.successful(dlcNode)
+      dlcNodeF = Future.successful(dlcNode),
+      walletApiF = Future.successful(walletApi),
+      walletLifecycleApiF = Future.successful(
+        new LoaderWalletGrpcLifecycleApi(clientServer.walletLoader))
     )
 
     withAuthClient(server, password) { client =>
@@ -71,10 +76,11 @@ class CommonGrpcRoutesTest extends ServerGrpcFixture {
       }
   }
 
-  it must "reject authentication with an invalid password" in { _ =>
+  it must "reject authentication with an invalid password" in { clientServer =>
     val serverPassword = "topsecret"
     val clientPassword = "wrong-password"
     val dlcNode = MockDLCNodeApi.fresh()
+    val walletApi = clientServer.walletApi
     val server = new ServerGrpc(
       datadir = FileUtil.tmpDir().toPath,
       rpchost = "localhost",
@@ -84,7 +90,10 @@ class CommonGrpcRoutesTest extends ServerGrpcFixture {
       network = network,
       startedTorConfigF = Future.unit,
       nodeApiF = Future.successful(MockNodeApi),
-      dlcNodeF = Future.successful(dlcNode)
+      dlcNodeF = Future.successful(dlcNode),
+      walletApiF = Future.successful(walletApi),
+      walletLifecycleApiF = Future.successful(
+        new LoaderWalletGrpcLifecycleApi(clientServer.walletLoader))
     )
 
     withAuthClient(server, clientPassword) { client =>
