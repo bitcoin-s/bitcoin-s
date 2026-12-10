@@ -134,13 +134,25 @@ abstract class NetworkUtil {
       socket.close()
     }.isSuccess
 
-  /** Generates a random port not in use
+  /** Lowest port [[randomPort]] picks. Above the well-known service ports
+    * (postgres 5432, bitcoind 8332, tor 9050, lightning 9735, ...)
+    */
+  final val randomPortMin: Int = 10000
+
+  /** Highest port [[randomPort]] picks. Just below Linux's default ephemeral
+    * range (32768-60999); macOS and Windows use 49152-65535. The OS hands out
+    * ports from those ranges to outgoing connections, so a port picked from
+    * them can be taken between checking it is free and the caller binding it.
+    */
+  final val randomPortMax: Int = 32767
+
+  /** Generates a random port in [[randomPortMin]]-[[randomPortMax]] that is not
+    * in use
     */
   @tailrec
   final def randomPort(): Int = {
-    val MAX = 65535 // max tcp port number
-    val MIN = 1025 // lowest port not requiring sudo
-    val port = Math.abs(Random.nextInt(MAX - MIN) + (MIN + 1))
+    val port =
+      randomPortMin + Random.nextInt(randomPortMax - randomPortMin + 1)
     val attempt = Try {
       val socket = new ServerSocket(port)
       socket.close()

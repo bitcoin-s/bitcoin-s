@@ -202,4 +202,12 @@ class NetworkUtilTest extends BitcoinSUtilTest {
     // the valid trailing message must eventually be surfaced
     (firstMessages ++ secondMessages).map(_.payload) must contain(VerAckMessage)
   }
+
+  it must "pick random ports below the OS ephemeral ranges" in {
+    val ports = Vector.fill(200)(NetworkUtil.randomPort())
+    assert(ports.forall { p =>
+      p >= NetworkUtil.randomPortMin && p <= NetworkUtil.randomPortMax
+    })
+    assert(NetworkUtil.randomPortMax < 32768) // Linux ephemeral range start
+  }
 }
