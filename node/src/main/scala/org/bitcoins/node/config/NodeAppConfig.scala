@@ -9,7 +9,6 @@ import org.bitcoins.core.api.tor.Socks5ProxyParams
 import org.bitcoins.core.util.TimeUtil
 import org.bitcoins.db.{DbAppConfig, JdbcProfileComponent}
 import org.bitcoins.node._
-import org.bitcoins.node.callback.NodeCallbackStreamManager
 import org.bitcoins.node.db.NodeDbManagement
 import org.bitcoins.node.util.BitcoinSNodeUtil
 import org.bitcoins.rpc.config.BitcoindRpcAppConfig
@@ -88,11 +87,7 @@ case class NodeAppConfig(baseDatadir: Path, configOverrides: Vector[Config])(
   }
 
   override def stop(): Future[Unit] = {
-    val stopCallbacksF = callBacks match {
-      case stream: NodeCallbackStreamManager => stream.stop()
-      case _: NodeCallbacks =>
-        Future.unit
-    }
+    val stopCallbacksF = callBacks.stop()
     val _ = stopHikariLogger()
     stopCallbacksF.flatMap(_ => super.stop())
   }

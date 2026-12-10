@@ -1,6 +1,9 @@
 package org.bitcoins.testkit.server
 
-import org.bitcoins.server.DLCWalletBitcoindBackendLoader
+import org.bitcoins.server.{
+  DLCWalletBitcoindBackendLoader,
+  WalletSessionCallbacks
+}
 import org.bitcoins.server.util.WalletHolderWithBitcoindLoaderApi
 import org.bitcoins.testkit.PostgresTestDatabase
 import org.bitcoins.testkit.fixtures.BitcoinSFixture
@@ -32,7 +35,8 @@ trait WalletLoaderFixtures
           walletHolder = walletHolder,
           bitcoind = bitcoind,
           nodeApi = bitcoind,
-          feeProvider = bitcoind
+          feeProvider = bitcoind,
+          sessionCallbacks = WalletSessionCallbacks.empty
         )(using config, system)
       } yield WalletHolderWithBitcoindLoaderApi(walletHolder, loader)
     }

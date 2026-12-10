@@ -1,13 +1,19 @@
 package org.bitcoins.server
 
 import org.bitcoins.asyncutil.AsyncUtil
+import org.bitcoins.core.protocol.BitcoinAddress
+import org.bitcoins.dlc.wallet.callback.DLCWalletCallbacks
+import org.bitcoins.wallet.callback.WalletCallbacks
 import org.bitcoins.core.currency.CurrencyUnits
 import org.bitcoins.server.util.WalletHolderWithBitcoindLoaderApi
 import org.bitcoins.testkit.server.WalletLoaderFixtures
 import org.bitcoins.wallet.models.WalletStateDescriptorDAO
 import org.scalatest.FutureOutcome
 
+import java.util.concurrent.ConcurrentLinkedQueue
+import scala.concurrent.Future
 import scala.concurrent.duration.DurationInt
+import scala.jdk.CollectionConverters.CollectionHasAsScala
 
 class DLCWalletBitcoindBackendLoaderTest extends WalletLoaderFixtures {
 
@@ -30,6 +36,63 @@ class DLCWalletBitcoindBackendLoaderTest extends WalletLoaderFixtures {
     loadedWalletF.map { _ =>
       assert(loader.isWalletLoaded)
     }
+  }
+
+  it must "keep delivering bitcoind blocks to the wallet after loading another wallet" in {
+    walletHolderWithLoader =>
+      val loader = walletHolderWithLoader.loaderApi
+      val walletHolder = walletHolderWithLoader.walletHolder
+      val bitcoind = walletHolderWithLoader.bitcoind
+      for {
+        _ <- loader.load(walletNameOpt = None, aesPasswordOpt = None)
+        // block polling captures the node callbacks once, at server startup
+        capturedCallbacks = bitcoind.bitcoindRpcAppConfig.callBacks
+        _ <- loader.load(
+          walletNameOpt = Some("secondwallet"),
+          aesPasswordOpt = None
+        )
+        address <- walletHolder.getNewAddress()
+        hashes <- bitcoind.generateToAddress(1, address)
+        block <- bitcoind.getBlockRaw(hashes.head)
+        _ <- capturedCallbacks.executeOnBlockReceivedCallbacks(block)
+        _ <- AsyncUtil.retryUntilSatisfiedF(
+          () => walletHolder.getBalance().map(_ != CurrencyUnits.zero),
+          250.millis
+        )
+      } yield succeed
+  }
+
+  it must "register session callbacks on every wallet it loads" in {
+    walletHolderWithLoader =>
+      val generated =
+        new ConcurrentLinkedQueue[(String, BitcoinAddress)]()
+      val sessionCallbacks = WalletSessionCallbacks(
+        wallet = { walletName =>
+          WalletCallbacks.onNewAddressGenerated { address =>
+            generated.add((walletName, address))
+            Future.unit
+          }
+        },
+        dlcWallet = _ => DLCWalletCallbacks.empty
+      )
+      val fixtureLoader = walletHolderWithLoader.loaderApi
+      val loader = fixtureLoader.copy(sessionCallbacks = sessionCallbacks)(
+        using fixtureLoader.conf,
+        system)
+      val walletHolder = walletHolderWithLoader.walletHolder
+      for {
+        _ <- loader.load(walletNameOpt = None, aesPasswordOpt = None)
+        _ <- loader.load(
+          walletNameOpt = Some("secondwallet"),
+          aesPasswordOpt = None
+        )
+        address <- walletHolder.getNewAddress()
+        _ <- AsyncUtil.retryUntilSatisfied(
+          generated.asScala.exists(_ == (("secondwallet", address))),
+          250.millis
+        )
+        _ <- loader.stop()
+      } yield succeed
   }
 
   it must "track rescan state accurately" in { walletHolderWithLoader =>

@@ -51,7 +51,8 @@ class WalletRoutesSpec
     DLCWalletNeutrinoBackendLoader(
       walletHolder,
       mockChainApi,
-      mockNode
+      mockNode,
+      WalletSessionCallbacks.empty
     )
 
   val walletRoutes: WalletRoutes =

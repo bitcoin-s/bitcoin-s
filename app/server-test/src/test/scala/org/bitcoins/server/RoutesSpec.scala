@@ -126,7 +126,8 @@ class RoutesSpec extends AnyWordSpec with ScalatestRouteTest with MockFactory {
     val loader = DLCWalletNeutrinoBackendLoader(
       walletHolder,
       mockChainApi,
-      mockNode
+      mockNode,
+      WalletSessionCallbacks.empty
     )
     scala.concurrent.Await.result(
       loader.adoptWallet(mockWalletApi, conf.walletConf, conf.dlcConf),

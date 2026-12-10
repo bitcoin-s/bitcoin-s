@@ -11,7 +11,6 @@ import org.bitcoins.core.api.callback.{OnBlockReceived, OnTxReceived}
 import org.bitcoins.core.gcs.GolombFilter
 import org.bitcoins.core.protocol.blockchain.{Block, BlockHeader, MerkleBlock}
 import org.bitcoins.core.protocol.transaction.Transaction
-import org.bitcoins.core.util.StartStopAsync
 import org.bitcoins.crypto.DoubleSha256DigestBE
 import org.bitcoins.node.*
 
@@ -24,7 +23,6 @@ case class NodeCallbackStreamManager(
     maxBufferSize: Int = 128
 )(implicit system: ActorSystem)
     extends NodeCallbacks
-    with StartStopAsync[Unit]
     with BitcoinSLogger {
   import system.dispatcher
 

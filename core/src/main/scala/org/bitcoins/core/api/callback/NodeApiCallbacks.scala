@@ -3,6 +3,7 @@ package org.bitcoins.core.api.callback
 import org.bitcoins.core.api.{Callback, CallbackHandler}
 import org.bitcoins.core.protocol.blockchain.Block
 import org.bitcoins.core.protocol.transaction.Transaction
+import org.bitcoins.core.util.StartStopAsync
 
 import scala.concurrent.{ExecutionContext, Future}
 
@@ -10,7 +11,13 @@ import scala.concurrent.{ExecutionContext, Future}
 trait OnBlockReceived extends Callback[Block]
 trait OnTxReceived extends Callback[Transaction]
 
-trait NodeApiCallbacks[T <: ModuleCallbacks[T]] extends ModuleCallbacks[T] {
+/** Callbacks for blocks and transactions received from a node. Implementations
+  * that run callbacks on their own resources (e.g. a stream) release them in
+  * [[stop]].
+  */
+trait NodeApiCallbacks[T <: ModuleCallbacks[T]]
+    extends ModuleCallbacks[T]
+    with StartStopAsync[Unit] {
   def onBlockReceived: CallbackHandler[Block, OnBlockReceived]
   def executeOnBlockReceivedCallbacks(
       block: Block
