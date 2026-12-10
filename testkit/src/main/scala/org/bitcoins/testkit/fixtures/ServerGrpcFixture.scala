@@ -4,11 +4,16 @@ import org.apache.pekko.grpc.GrpcClientSettings
 import org.apache.pekko.grpc.scaladsl.PekkoGrpcClient
 import org.bitcoins.core.api.chain.ChainApi
 import org.bitcoins.core.config.{BitcoinNetwork, RegTest}
-import org.bitcoins.crypto.AesPassword
-import org.bitcoins.keymanager.config.KeyManagerAppConfig
 import org.bitcoins.dlc.node.DLCNode
 import org.bitcoins.node.Node
-import org.bitcoins.server.BitcoinSAppConfig
+import org.bitcoins.server.{
+  BitcoinSAppConfig,
+  DLCWalletLoaderApi,
+  DLCWalletNeutrinoBackendLoader,
+  LastLoadedWalletStore,
+  LoaderWalletGrpcLifecycleApi,
+  WalletSessionCallbacks
+}
 import org.bitcoins.server.grpc.{
   ChainRoutesClient,
   CommonRoutesClient,
@@ -16,7 +21,6 @@ import org.bitcoins.server.grpc.{
   NodeRoutesClient,
   GrpcClientTls,
   ServerGrpc,
-  WalletGrpcLifecycleApi,
   WalletRoutesClient
 }
 import org.bitcoins.testkit.BitcoinSTestAppConfig
@@ -27,35 +31,10 @@ import org.bitcoins.testkit.node.{
 }
 import org.bitcoins.testkit.wallet.BitcoinSWalletTest
 import org.bitcoins.dlc.wallet.DLCWallet
+import org.bitcoins.wallet.WalletHolder
 import org.scalatest.FutureOutcome
 
-import java.util.concurrent.ConcurrentLinkedQueue
 import scala.concurrent.Future
-
-/** A [[WalletGrpcLifecycleApi]] for tests. Actually swapping wallets would stop
-  * the fixture's configs, so [[loadWallet]] only records the request.
-  */
-class TestWalletGrpcLifecycleApi(baseKmConf: KeyManagerAppConfig)
-    extends WalletGrpcLifecycleApi {
-
-  /** Lets a test point "the current wallet" at a different seed file, so it
-    * does not mutate the seed of the wallet backing the fixture.
-    */
-  @volatile var kmConfOverrideOpt: Option[KeyManagerAppConfig] = None
-
-  override def kmConf: KeyManagerAppConfig =
-    kmConfOverrideOpt.getOrElse(baseKmConf)
-
-  val loadRequests =
-    new ConcurrentLinkedQueue[(Option[String], Option[AesPassword])]()
-
-  override def loadWallet(
-      walletNameOpt: Option[String],
-      aesPasswordOpt: Option[AesPassword]): Future[Unit] = {
-    loadRequests.add((walletNameOpt, aesPasswordOpt))
-    Future.unit
-  }
-}
 
 trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
   lazy val network: BitcoinNetwork = RegTest
@@ -67,7 +46,7 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
       walletApi: DLCWallet,
       dlcNode: DLCNode,
       appConfig: BitcoinSAppConfig,
-      lifecycleApi: TestWalletGrpcLifecycleApi)
+      walletLoader: DLCWalletLoaderApi)
 
   type GrpcClient <: PekkoGrpcClient
   final override type FixtureParam = GrpcClientServerFixture[GrpcClient]
@@ -89,7 +68,7 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
      DLCWallet,
      DLCNode,
      BitcoinSAppConfig,
-     TestWalletGrpcLifecycleApi)
+     DLCWalletLoaderApi)
 
   /** The server binds port 0 so the OS picks a free port atomically, so the
     * client can only be built once the server has started and we know which
@@ -107,7 +86,7 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
        walletApi,
        dlcNode,
        appConfig,
-       lifecycleApi) <-
+       walletLoader) <-
         serverPackageF
       _ <- server.start()
     } yield {
@@ -122,7 +101,7 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
                               walletApi,
                               dlcNode,
                               appConfig,
-                              lifecycleApi)
+                              walletLoader)
     }
   }
 
@@ -152,7 +131,19 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
       // serve over TLS the same way the server does: a self-signed
       // certificate generated in the config's datadir, which clients trust
       tlsOpt = appConfig.grpcTlsOpt
-      lifecycleApi = new TestWalletGrpcLifecycleApi(appConfig.walletConf.kmConf)
+      // the wallet loader gets its own config, with its own datadir and seed
+      // folder. Loading a wallet stops the loader's startup wallet configs, so
+      // sharing the fixture's config would stop the wallet backing the fixture.
+      loaderConf = getFreshConfig
+      walletLoader = DLCWalletNeutrinoBackendLoader(
+        walletHolder = WalletHolder.empty,
+        chainQueryApi = chainApi,
+        nodeApi = neutrinoNode.node,
+        sessionCallbacks = WalletSessionCallbacks.empty,
+        // record loaded wallet names in the fixture's own, already started,
+        // node database
+        lastLoadedWalletStore = LastLoadedWalletStore.nodeDb(appConfig.nodeConf)
+      )(using loaderConf, system)
       server = new ServerGrpc(
         tmpDir.toPath,
         host,
@@ -165,7 +156,8 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
         nodeApiF = neutrinoNodeF.map(_.node),
         dlcNodeF = dlcNodeStartedF.map(_ => dlcNode),
         walletApiF = Future.successful(walletApi),
-        walletLifecycleApiF = Future.successful(lifecycleApi)
+        walletLifecycleApiF =
+          Future.successful(new LoaderWalletGrpcLifecycleApi(walletLoader))
       )
       bitcoind <- cachedBitcoindWithFundsF
       _ <- NodeTestUtil.awaitAllSync(neutrinoNode.node, bitcoind)
@@ -175,7 +167,7 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
              walletApi,
              dlcNode,
              appConfig,
-             lifecycleApi)
+             walletLoader)
   }
 
   def withCommonRoutesClient(
@@ -253,6 +245,11 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
       _ <- BitcoinSWalletTest.destroyDLCWallet(cs.walletApi)
       _ <- tearDownNode(node, cs.appConfig)
       _ <- cs.appConfig.stop()
-    } yield ()
+      _ <- cs.walletLoader.stop()
+      _ <- cs.walletLoader.conf.stop()
+    } yield {
+      BitcoinSTestAppConfig.deleteAppConfig(cs.walletLoader.conf)
+      ()
+    }
   }
 }

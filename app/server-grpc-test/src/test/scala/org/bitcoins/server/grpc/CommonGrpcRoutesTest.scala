@@ -3,6 +3,7 @@ package org.bitcoins.server.grpc
 import io.grpc.{Status, StatusRuntimeException}
 import org.apache.pekko.http.scaladsl.HttpsConnectionContext
 import org.bitcoins.core.util.EnvUtil
+import org.bitcoins.server.LoaderWalletGrpcLifecycleApi
 import org.bitcoins.testkit.chain.MockChainApi
 import org.bitcoins.testkit.dlc.MockDLCNodeApi
 import org.bitcoins.testkit.fixtures.ServerGrpcFixture
@@ -66,7 +67,8 @@ class CommonGrpcRoutesTest extends ServerGrpcFixture {
       nodeApiF = Future.successful(clientServer.nodeApi),
       dlcNodeF = Future.successful(dlcNode),
       walletApiF = Future.successful(walletApi),
-      walletLifecycleApiF = Future.successful(clientServer.lifecycleApi)
+      walletLifecycleApiF = Future.successful(
+        new LoaderWalletGrpcLifecycleApi(clientServer.walletLoader))
     )
 
     withClient(server, GrpcClientTls.TrustCert(tls.certPath), password) {
@@ -96,7 +98,8 @@ class CommonGrpcRoutesTest extends ServerGrpcFixture {
       nodeApiF = Future.successful(MockNodeApi),
       dlcNodeF = Future.successful(dlcNode),
       walletApiF = Future.successful(walletApi),
-      walletLifecycleApiF = Future.successful(clientServer.lifecycleApi)
+      walletLifecycleApiF = Future.successful(
+        new LoaderWalletGrpcLifecycleApi(clientServer.walletLoader))
     )
 
     withClient(server, GrpcClientTls.TrustCert(tls.certPath), clientPassword) {
