@@ -115,13 +115,13 @@ println(<span class="hljs-string">s"Verified with NativeSecp256k1 again=<span cl
 <span class="hljs-comment">// privKey: ECPrivateKey = Masked(ECPrivateKey)</span>
 <span class="hljs-comment">// calls bouncy castle indirectly via CryptoContext</span>
 <span class="hljs-keyword">val</span> publicKey = privKey.publicKey
-<span class="hljs-comment">// publicKey: ECPublicKey = ECPublicKey(035623e6512dc9371ecf18955268059a0a646434a8f1edde9e2298ee8895513260)</span>
+<span class="hljs-comment">// publicKey: ECPublicKey = ECPublicKey(023f668ec322649548bf69d06a4381cdfd7638caea24c4d5cd1ab40acd8ee3faa9)</span>
 <span class="hljs-keyword">val</span> dataToSign = <span class="hljs-type">DoubleSha256Digest</span>.empty
 <span class="hljs-comment">// dataToSign: DoubleSha256Digest = DoubleSha256Digest(0000000000000000000000000000000000000000000000000000000000000000)</span>
 
 <span class="hljs-comment">// calls bouncy castle indirectly via CryptoContext</span>
 <span class="hljs-keyword">val</span> signature = privKey.sign(dataToSign.bytes)
-<span class="hljs-comment">// signature: ECDigitalSignature = ECDigitalSignature(304402205fd0db53402c1f3252285ed3c0023a9f76f53c48138206b5d7c681b2a10f447602205db1145286dac2a6c5d060e5ec5c5b8809957a066ee51efe490cf936225191b2)</span>
+<span class="hljs-comment">// signature: ECDigitalSignature = ECDigitalSignature(3045022100dc96b8fa2324a375afb6821dd75a3c7e5bf0df2f1471444885b52c0e23bcfae2022002caa24c61ed98ff5dea6b83c33e7292623a65fbbc6ae9924c2dfd612726e1b6)</span>
 
 <span class="hljs-comment">// calls bouncy castle indirectly via CryptoContext</span>
 <span class="hljs-keyword">val</span> verified = publicKey.verify(dataToSign.bytes, signature)
