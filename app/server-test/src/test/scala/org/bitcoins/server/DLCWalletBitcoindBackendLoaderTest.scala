@@ -38,6 +38,22 @@ class DLCWalletBitcoindBackendLoaderTest extends WalletLoaderFixtures {
     }
   }
 
+  it must "remember the loaded wallet so the server loads it again on restart" in {
+    walletHolderWithLoader =>
+      val loader = walletHolderWithLoader.loaderApi
+      val store = loader.lastLoadedWalletStore
+      for {
+        _ <- loader.load(walletNameOpt = Some("rememberme"),
+                         aesPasswordOpt = None)
+        afterNamed <- store.get()
+        _ <- loader.load(walletNameOpt = None, aesPasswordOpt = None)
+        afterDefault <- store.get()
+      } yield {
+        assert(afterNamed.contains("rememberme"))
+        assert(afterDefault.isEmpty)
+      }
+  }
+
   it must "keep delivering bitcoind blocks to the wallet after loading another wallet" in {
     walletHolderWithLoader =>
       val loader = walletHolderWithLoader.loaderApi

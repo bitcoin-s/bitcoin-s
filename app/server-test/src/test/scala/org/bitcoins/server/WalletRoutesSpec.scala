@@ -52,7 +52,8 @@ class WalletRoutesSpec
       walletHolder,
       mockChainApi,
       mockNode,
-      WalletSessionCallbacks.empty
+      WalletSessionCallbacks.empty,
+      LastLoadedWalletStore.nodeDb(conf.nodeConf)
     )
 
   val walletRoutes: WalletRoutes =

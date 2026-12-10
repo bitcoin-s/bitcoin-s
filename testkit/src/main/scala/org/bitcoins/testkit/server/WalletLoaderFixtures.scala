@@ -1,6 +1,7 @@
 package org.bitcoins.testkit.server
 
 import org.bitcoins.server.{
+  LastLoadedWalletStore,
   DLCWalletBitcoindBackendLoader,
   WalletSessionCallbacks
 }
@@ -36,7 +37,8 @@ trait WalletLoaderFixtures
           bitcoind = bitcoind,
           nodeApi = bitcoind,
           feeProvider = bitcoind,
-          sessionCallbacks = WalletSessionCallbacks.empty
+          sessionCallbacks = WalletSessionCallbacks.empty,
+          lastLoadedWalletStore = LastLoadedWalletStore.nodeDb(config.nodeConf)
         )(using config, system)
       } yield WalletHolderWithBitcoindLoaderApi(walletHolder, loader)
     }

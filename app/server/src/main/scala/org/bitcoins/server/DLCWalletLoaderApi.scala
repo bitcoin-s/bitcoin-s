@@ -13,7 +13,6 @@ import org.bitcoins.crypto.AesPassword
 import org.bitcoins.dlc.wallet.DLCAppConfig
 import org.bitcoins.dlc.wallet.callback.DLCWalletCallbacks
 import org.bitcoins.keymanager.config.KeyManagerAppConfig
-import org.bitcoins.node.models.NodeStateDescriptorDAO
 import org.bitcoins.rpc.client.common.BitcoindRpcClient
 import org.bitcoins.server.util.CallbackUtil
 import org.bitcoins.wallet.WalletHolder
@@ -43,6 +42,11 @@ sealed trait DLCWalletLoaderApi
   /** Callbacks registered on the configs of every wallet this loader loads */
   def sessionCallbacks: WalletSessionCallbacks
 
+  /** Where the loaded wallet's name is recorded, so the server loads it again
+    * on restart
+    */
+  def lastLoadedWalletStore: LastLoadedWalletStore
+
   /** Determine if a wallet has been loaded */
   def isWalletLoaded: Boolean = walletHolder.isInitialized
 
@@ -50,14 +54,6 @@ sealed trait DLCWalletLoaderApi
       walletNameOpt: Option[String],
       aesPasswordOpt: Option[AesPassword]
   ): Future[(WalletHolder, WalletAppConfig, DLCAppConfig)]
-
-  protected def updateWalletName(
-      walletNameOpt: Option[String]
-  )(implicit ec: ExecutionContext): Future[Unit] = {
-    val nodeStateDAO: NodeStateDescriptorDAO =
-      NodeStateDescriptorDAO()(using ec, conf.nodeConf)
-    nodeStateDAO.updateWalletName(walletNameOpt)
-  }
 
   /** The wallet that is currently loaded, along with the configs it was started
     * with. This is the single source of truth for "what is loaded": it is only
@@ -258,7 +254,7 @@ sealed trait DLCWalletLoaderApi
           case Some(prev) => prev.close()
           case None       => releaseStartupConfigs()
         }
-        _ <- updateWalletName(walletNameOpt)
+        _ <- lastLoadedWalletStore.set(walletNameOpt)
         rescanState <- session.restartRescanIfNeeded()
         _ = setRescanState(rescanState)
       } yield {
@@ -287,7 +283,8 @@ case class DLCWalletNeutrinoBackendLoader(
     walletHolder: WalletHolder,
     chainQueryApi: ChainQueryApi,
     nodeApi: NodeApi,
-    sessionCallbacks: WalletSessionCallbacks
+    sessionCallbacks: WalletSessionCallbacks,
+    lastLoadedWalletStore: LastLoadedWalletStore
 )(implicit
     override val conf: BitcoinSAppConfig,
     override val system: ActorSystem
@@ -322,7 +319,8 @@ case class DLCWalletBitcoindBackendLoader(
     bitcoind: BitcoindRpcClient,
     nodeApi: NodeApi,
     feeProvider: FeeRateApi,
-    sessionCallbacks: WalletSessionCallbacks
+    sessionCallbacks: WalletSessionCallbacks,
+    lastLoadedWalletStore: LastLoadedWalletStore
 )(implicit
     override val conf: BitcoinSAppConfig,
     override val system: ActorSystem
