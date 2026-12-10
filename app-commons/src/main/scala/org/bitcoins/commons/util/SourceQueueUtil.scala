@@ -6,12 +6,16 @@ import org.apache.pekko.stream.{
   StreamDetachedException
 }
 
-import scala.concurrent.Future
+import org.apache.pekko.Done
+import org.apache.pekko.stream.scaladsl.Sink
+
+import scala.concurrent.{ExecutionContext, Future}
+import scala.util.control.NonFatal
 
 /** Helpers for the synchronous [[BoundedSourceQueue]] api introduced in pekko
   * 2.0
   */
-object SourceQueueUtil {
+object SourceQueueUtil extends BitcoinSLogger {
 
   /** Thrown when an element could not be enqueued because the queue's buffer is
     * full
@@ -50,6 +54,37 @@ object SourceQueueUtil {
       case QueueOfferResult.Dropped =>
         Future.failed(QueueFullException(queueName, bufferSize))
       case QueueOfferResult.Failure(ex) => Future.failed(ex)
+    }
+  }
+
+  /** A sink that runs `f` on each element, one at a time. If `f` fails for an
+    * element the failure is logged and the element skipped, instead of failing
+    * the stream: a failed stream closes its queue for good, so every later
+    * element would be rejected too.
+    */
+  def loggingForeachAsync[T](streamName: String)(f: T => Future[Unit])(implicit
+      ec: ExecutionContext): Sink[T, Future[Done]] = {
+    Sink.foreachAsync[T](1) { elem =>
+      // Future.unit.flatMap so an exception thrown by f is recovered too
+      Future.unit.flatMap(_ => f(elem)).recover { case NonFatal(err) =>
+        logger.error(
+          s"Callback failed in stream=$streamName, skipping the element",
+          err)
+      }
+    }
+  }
+
+  /** Completes `queue`, doing nothing if its stream has already terminated.
+    * [[BoundedSourceQueue.complete]] throws in that case.
+    */
+  def completeQuietly[T](
+      queue: BoundedSourceQueue[T],
+      queueName: String): Unit = {
+    try {
+      queue.complete()
+    } catch {
+      case err: IllegalStateException =>
+        logger.debug(s"Queue=$queueName was already completed", err)
     }
   }
 }

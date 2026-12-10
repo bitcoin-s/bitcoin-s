@@ -36,7 +36,7 @@ case class NodeCallbackStreamManager(
 
   private val filterSink
       : Sink[Vector[(DoubleSha256DigestBE, GolombFilter)], Future[Done]] = {
-    Sink.foreachAsync(1) { case vec =>
+    SourceQueueUtil.loggingForeachAsync("filterQueue") { vec =>
       callbacks.executeOnCompactFiltersReceivedCallbacks(vec)
     }
   }
@@ -50,7 +50,7 @@ case class NodeCallbackStreamManager(
   }
 
   private val txSink: Sink[Transaction, Future[Done]] = {
-    Sink.foreachAsync(1) { case tx =>
+    SourceQueueUtil.loggingForeachAsync("txQueue") { tx =>
       callbacks.executeOnTxReceivedCallbacks(tx)
     }
   }
@@ -67,7 +67,7 @@ case class NodeCallbackStreamManager(
   }
 
   private val headerSink: Sink[Vector[BlockHeader], Future[Done]] = {
-    Sink.foreachAsync(1) { case headers =>
+    SourceQueueUtil.loggingForeachAsync("headerQueue") { headers =>
       callbacks.executeOnBlockHeadersReceivedCallbacks(headers)
     }
   }
@@ -80,7 +80,7 @@ case class NodeCallbackStreamManager(
   }
 
   private val blockSink: Sink[Block, Future[Done]] = {
-    Sink.foreachAsync(1) { case block =>
+    SourceQueueUtil.loggingForeachAsync("blockQueue") { block =>
       callbacks.executeOnBlockReceivedCallbacks(block)
     }
   }
@@ -98,7 +98,7 @@ case class NodeCallbackStreamManager(
 
   private val merkleBlockSink
       : Sink[(MerkleBlock, Vector[Transaction]), Future[Done]] = {
-    Sink.foreachAsync(1) { case tuple =>
+    SourceQueueUtil.loggingForeachAsync("merkleBlockQueue") { tuple =>
       callbacks.executeOnMerkleBlockReceivedCallbacks(
         merkleBlock = tuple._1,
         txs = tuple._2
@@ -118,14 +118,12 @@ case class NodeCallbackStreamManager(
     val start = System.currentTimeMillis()
 
     // can't complete a stream twice
-    if (!isStopped.get()) {
-      // complete all queues
-      filterQueue.complete()
-      txQueue.complete()
-      headerQueue.complete()
-      merkleBlockQueue.complete()
-      blockQueue.complete()
-      isStopped.set(true)
+    if (isStopped.compareAndSet(false, true)) {
+      SourceQueueUtil.completeQuietly(filterQueue, "filterQueue")
+      SourceQueueUtil.completeQuietly(txQueue, "txQueue")
+      SourceQueueUtil.completeQuietly(headerQueue, "headerQueue")
+      SourceQueueUtil.completeQuietly(merkleBlockQueue, "merkleBlockQueue")
+      SourceQueueUtil.completeQuietly(blockQueue, "blockQueue")
     }
 
     for {

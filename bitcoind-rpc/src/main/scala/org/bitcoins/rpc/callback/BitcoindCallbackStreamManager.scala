@@ -27,11 +27,10 @@ case class BitcoindCallbackStreamManager(
   private val isStopped: AtomicBoolean = new AtomicBoolean(false)
   override def stop(): Future[Unit] = {
     val start = System.currentTimeMillis()
-    if (!isStopped.get()) {
-      // complete all queues
-      blockQueue.complete()
-      txQueue.complete()
-      isStopped.set(true)
+    // can't complete a stream twice
+    if (isStopped.compareAndSet(false, true)) {
+      SourceQueueUtil.completeQuietly(blockQueue, "blockQueue")
+      SourceQueueUtil.completeQuietly(txQueue, "txQueue")
     }
 
     for {
@@ -51,7 +50,7 @@ case class BitcoindCallbackStreamManager(
   }
 
   private val blockSink: Sink[Block, Future[Done]] = {
-    Sink.foreachAsync(1) { case block =>
+    SourceQueueUtil.loggingForeachAsync("blockQueue") { block =>
       callbacks.executeOnBlockReceivedCallbacks(block)
     }
   }
@@ -65,7 +64,7 @@ case class BitcoindCallbackStreamManager(
   }
 
   private val txSink: Sink[Transaction, Future[Done]] = {
-    Sink.foreachAsync(1) { case tx =>
+    SourceQueueUtil.loggingForeachAsync("txQueue") { tx =>
       callbacks.executeOnTxReceivedCallbacks(tx)
     }
   }
