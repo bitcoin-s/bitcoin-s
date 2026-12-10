@@ -4,11 +4,9 @@ import org.apache.pekko.actor.ActorSystem
 import org.bitcoins.commons.util.BitcoinSLogger
 import org.bitcoins.core.api.callback.NodeApiCallbacks
 import org.bitcoins.core.api.chain.ChainQueryApi
-import org.bitcoins.core.api.commons.ArgumentSource
 import org.bitcoins.core.api.dlc.wallet.DLCNeutrinoHDWalletApi
 import org.bitcoins.core.api.feeprovider.FeeRateApi
 import org.bitcoins.core.api.node.NodeApi
-import org.bitcoins.core.api.wallet.RescanHandlingApi
 import org.bitcoins.core.util.StartStopAsync
 import org.bitcoins.core.wallet.rescan.RescanState
 import org.bitcoins.crypto.AesPassword
@@ -22,7 +20,7 @@ import org.bitcoins.wallet.WalletHolder
 import org.bitcoins.wallet.callback.WalletCallbacks
 import org.bitcoins.wallet.config.WalletAppConfig
 
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 import scala.concurrent.{ExecutionContext, Future, Promise}
 import scala.util.{Failure, Success}
 
@@ -53,108 +51,12 @@ sealed trait DLCWalletLoaderApi
       aesPasswordOpt: Option[AesPassword]
   ): Future[(WalletHolder, WalletAppConfig, DLCAppConfig)]
 
-  private def loadWallet(
-      chainQueryApi: ChainQueryApi,
-      nodeApi: NodeApi,
-      walletNameOpt: Option[String],
-      aesPasswordOpt: Option[AesPassword]
-  )(implicit
-      ec: ExecutionContext
-  ): Future[(DLCNeutrinoHDWalletApi, WalletAppConfig, DLCAppConfig)] = {
-    logger.info(
-      s"Loading wallet with bitcoind backend, walletName=${walletNameOpt.getOrElse("DEFAULT")}"
-    )
-    val walletName =
-      walletNameOpt.getOrElse(WalletAppConfig.DEFAULT_WALLET_NAME)
-
-    for {
-      (walletConfig, dlcConfig) <- updateWalletConfigs(
-        walletName,
-        aesPasswordOpt
-      )
-      dlcWallet <- {
-        for {
-          _ <- walletConfig.start()
-          _ <- dlcConfig.start()
-          dlcWallet <- dlcConfig.createDLCWallet(
-            nodeApi = nodeApi,
-            chainQueryApi = chainQueryApi
-          )(using walletConfig)
-        } yield dlcWallet
-      }.recoverWith { case err =>
-        // don't leak the configs (and their callbacks) of a failed load
-        val stopF = for {
-          _ <- walletConfig.stop()
-          _ <- dlcConfig.stop()
-        } yield ()
-        stopF.transformWith(_ => Future.failed(err))
-      }
-    } yield (dlcWallet, dlcWallet.walletConfig, dlcWallet.dlcConfig)
-  }
-
-  protected def updateWalletConfigs(
-      walletName: String,
-      aesPasswordOpt: Option[AesPassword]
-  )(implicit ec: ExecutionContext): Future[(WalletAppConfig, DLCAppConfig)] = {
-    val walletNameArgOpt = ArgumentSource.RpcArgument(walletName)
-    val aesPasswordArgOpt = aesPasswordOpt match {
-      case None =>
-        Some(ArgumentSource.NoArgument)
-      case Some(pw) =>
-        Some(ArgumentSource.RpcArgument(pw))
-    }
-    val kmConfigF = Future.successful(
-      conf.walletConf.kmConf.copy(
-        walletNameOverride = Some(walletNameArgOpt),
-        aesPasswordOverride = aesPasswordArgOpt
-      )
-    )
-
-    (for {
-      kmConfig <- kmConfigF
-
-      // First thing start the key manager to be able to fail fast if the password is invalid
-      _ <- kmConfig.start()
-
-      walletConfig = conf.walletConf.copy(kmConfOpt = Some(kmConfig))
-      dlcConfig = conf.dlcConf.copy(walletConfigOpt = Some(walletConfig))
-      // register before the wallet is created, parts of the wallet capture
-      // walletConfig.callBacks when they are constructed
-      _ = walletConfig.addCallbacks(
-        sessionCallbacks.wallet(walletConfig.walletName))
-      _ = dlcConfig.addCallbacks(
-        sessionCallbacks.dlcWallet(walletConfig.walletName))
-      _ = require(
-        walletConfig.walletName == dlcConfig.walletName,
-        s"Wallet name in wallet config and dlc config must match, got walletConfig=${walletConfig.walletName} dlcConfig=${dlcConfig.walletName}"
-      )
-    } yield (walletConfig, dlcConfig))
-  }
-
   protected def updateWalletName(
       walletNameOpt: Option[String]
   )(implicit ec: ExecutionContext): Future[Unit] = {
     val nodeStateDAO: NodeStateDescriptorDAO =
       NodeStateDescriptorDAO()(using ec, conf.nodeConf)
     nodeStateDAO.updateWalletName(walletNameOpt)
-  }
-
-  protected def restartRescanIfNeeded(
-      wallet: RescanHandlingApi
-  )(implicit ec: ExecutionContext): Future[RescanState] = {
-    for {
-      isRescanning <- wallet.isRescanning()
-      res <-
-        if (isRescanning)
-          wallet.rescanNeutrinoWallet(
-            startOpt = None,
-            endOpt = None,
-            addressBatchSize = wallet.discoveryBatchSize(),
-            useCreationTime = true,
-            force = true
-          )
-        else Future.successful(RescanState.RescanDone)
-    } yield res
   }
 
   /** The wallet that is currently loaded, along with the configs it was started
@@ -258,13 +160,6 @@ sealed trait DLCWalletLoaderApi
     }
   }
 
-  private def stopRescan(sessionOpt: Option[WalletSession]): Future[Unit] = {
-    sessionOpt.flatMap(_.rescanOpt) match {
-      case Some(state) => state.stop().map(_ => ()) // stop the rescan
-      case None        => Future.unit
-    }
-  }
-
   def isRescanStateEmpty: Boolean =
     currentSession.forall(_.rescanOpt.isEmpty)
 
@@ -275,18 +170,23 @@ sealed trait DLCWalletLoaderApi
     ()
   }
 
-  /** Stops the wallet and dlc configs of a session that has been swapped out.
-    * Before the first load the server's startup configs are the ones in use.
+  /** Whether [[releaseStartupConfigs]] has run */
+  private val startupConfigsReleased: AtomicBoolean = new AtomicBoolean(false)
+
+  /** The startup wallet and dlc configs in [[conf]] are started with the rest
+    * of the app config, and the loader builds each session's configs from them.
+    * Once the first session is loaded nothing else uses them, so stop them then
+    * rather than keep a second connection to the wallet database open.
     */
-  private def closeConfigs(prevOpt: Option[WalletSession]): Future[Unit] = {
-    val (walletConfig, dlcConfig) = prevOpt match {
-      case Some(prev) => (prev.walletConf, prev.dlcConf)
-      case None       => (conf.walletConf, conf.dlcConf)
+  private def releaseStartupConfigs(): Future[Unit] = {
+    if (startupConfigsReleased.compareAndSet(false, true)) {
+      for {
+        _ <- conf.walletConf.stop()
+        _ <- conf.dlcConf.stop()
+      } yield ()
+    } else {
+      Future.unit
     }
-    for {
-      _ <- walletConfig.stop()
-      _ <- dlcConfig.stop()
-    } yield ()
   }
 
   /** Creates the node callbacks that feed blocks, filters and transactions into
@@ -319,16 +219,9 @@ sealed trait DLCWalletLoaderApi
   override def stop(): Future[Unit] = serialized {
     val sessionOpt = sessionRef.getAndSet(None)
     for {
-      _ <- stopRescan(sessionOpt)
+      _ <- sessionOpt.map(_.stopRescan()).getOrElse(Future.unit)
       _ <- stopNodeCallbacks()
-      _ <- sessionOpt match {
-        case Some(s) =>
-          for {
-            _ <- s.walletConf.stop()
-            _ <- s.dlcConf.stop()
-          } yield ()
-        case None => Future.unit
-      }
+      _ <- sessionOpt.map(_.close()).getOrElse(Future.unit)
     } yield {
       logger.info(s"DLCWalletLoaderApi stopped")
       ()
@@ -344,27 +237,33 @@ sealed trait DLCWalletLoaderApi
       logger.info(s"Beginning to load=$walletNameOpt")
       val prevOpt = sessionRef.get()
       for {
-        _ <- stopRescan(prevOpt)
-        (dlcWallet, walletConfig, dlcConfig) <- loadWallet(
+        _ <- prevOpt.map(_.stopRescan()).getOrElse(Future.unit)
+        session <- WalletSession.open(
+          baseWalletConf = conf.walletConf,
+          baseDlcConf = conf.dlcConf,
+          walletName =
+            walletNameOpt.getOrElse(WalletAppConfig.DEFAULT_WALLET_NAME),
+          aesPasswordOpt = aesPasswordOpt,
+          callbacks = sessionCallbacks,
           chainQueryApi = chainQueryApi,
-          nodeApi = nodeApi,
-          walletNameOpt = walletNameOpt,
-          aesPasswordOpt = aesPasswordOpt
+          nodeApi = nodeApi
         )
         // swap in the new wallet before closing the old configs, so requests
         // and node callbacks never reach a wallet whose database has already
         // been closed
-        _ = sessionRef.set(
-          Some(WalletSession(dlcWallet, walletConfig, dlcConfig, None)))
-        _ <- walletHolder.replaceWallet(dlcWallet)
+        _ = sessionRef.set(Some(session))
+        _ <- walletHolder.replaceWallet(session.wallet)
         _ <- ensureNodeCallbacksInstalled()
-        _ <- closeConfigs(prevOpt)
+        _ <- prevOpt match {
+          case Some(prev) => prev.close()
+          case None       => releaseStartupConfigs()
+        }
         _ <- updateWalletName(walletNameOpt)
-        rescanState <- restartRescanIfNeeded(dlcWallet.rescanHandling)
+        rescanState <- session.restartRescanIfNeeded()
         _ = setRescanState(rescanState)
       } yield {
         logger.info(s"Done loading=$walletNameOpt")
-        (walletHolder, walletConfig, dlcConfig)
+        (walletHolder, session.walletConf, session.dlcConf)
       }
     }
 }
@@ -382,20 +281,6 @@ object WalletSessionCallbacks {
   val empty: WalletSessionCallbacks =
     WalletSessionCallbacks(_ => WalletCallbacks.empty,
                            _ => DLCWalletCallbacks.empty)
-}
-
-/** A loaded wallet and the configs it was started with
-  *
-  * @param rescanOpt
-  *   the rescan running against this wallet, if any. We don't persist rescan
-  *   state anywhere else.
-  */
-case class WalletSession(
-    wallet: DLCNeutrinoHDWalletApi,
-    walletConf: WalletAppConfig,
-    dlcConf: DLCAppConfig,
-    rescanOpt: Option[RescanState.RescanStarted]) {
-  def kmConf: KeyManagerAppConfig = walletConf.kmConf
 }
 
 case class DLCWalletNeutrinoBackendLoader(
