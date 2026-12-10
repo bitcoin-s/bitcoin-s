@@ -16,37 +16,49 @@ import scala.concurrent.Future
 
 object CallbackUtil extends BitcoinSLogger {
 
+  /** @param inFlightWork
+    *   tracks each callback while it runs, see [[InFlightWork]]
+    */
   def createNeutrinoNodeCallbacksForWallet(
-      wallet: WalletApi & NeutrinoWalletApi
+      wallet: WalletApi & NeutrinoWalletApi,
+      inFlightWork: InFlightWork
   )(implicit system: ActorSystem): Future[NodeCallbackStreamManager] = {
     import system.dispatcher
 
     lazy val onTx: OnTxReceived = { tx =>
-      wallet.transactionProcessing
-        .processTransaction(tx, blockHashWithConfsOpt = None)
-        .map(_ => ())
+      inFlightWork.track {
+        wallet.transactionProcessing
+          .processTransaction(tx, blockHashWithConfsOpt = None)
+          .map(_ => ())
+      }
     }
     lazy val onCompactFilters: OnCompactFiltersReceived = { blockFilters =>
       logger.debug(
         s"Executing onCompactFilters callback with filter count=${blockFilters.length}"
       )
-      wallet
-        .processCompactFilters(blockFilters = blockFilters)
-        .map(_ => ())
+      inFlightWork.track {
+        wallet
+          .processCompactFilters(blockFilters = blockFilters)
+          .map(_ => ())
+      }
     }
     lazy val onBlock: OnBlockReceived = { block =>
       logger.debug(
         s"Executing onBlock callback=${block.blockHeader.hashBE.hex}"
       )
-      wallet.transactionProcessing
-        .processBlock(block)
-        .map(_ => ())
+      inFlightWork.track {
+        wallet.transactionProcessing
+          .processBlock(block)
+          .map(_ => ())
+      }
     }
     lazy val onHeaders: OnBlockHeadersReceived = { headers =>
       if (headers.isEmpty) {
         Future.unit
       } else {
-        wallet.utxoHandling.updateUtxoPendingStates().map(_ => ())
+        inFlightWork.track {
+          wallet.utxoHandling.updateUtxoPendingStates().map(_ => ())
+        }
       }
     }
 
@@ -61,21 +73,29 @@ object CallbackUtil extends BitcoinSLogger {
     Future.successful(streamManager)
   }
 
+  /** @param inFlightWork
+    *   tracks each callback while it runs, see [[InFlightWork]]
+    */
   def createBitcoindNodeCallbacksForWallet(
-      wallet: DLCNeutrinoHDWalletApi
+      wallet: DLCNeutrinoHDWalletApi,
+      inFlightWork: InFlightWork
   )(implicit system: ActorSystem): Future[BitcoindCallbackStreamManager] = {
     import system.dispatcher
     val onTx: OnTxReceived = { tx =>
       logger.debug(s"Receiving transaction txid=${tx.txIdBE.hex} as a callback")
-      wallet.transactionProcessing
-        .processTransaction(tx, blockHashWithConfsOpt = None)
-        .map(_ => ())
+      inFlightWork.track {
+        wallet.transactionProcessing
+          .processTransaction(tx, blockHashWithConfsOpt = None)
+          .map(_ => ())
+      }
     }
 
     val onBlock: OnBlockReceived = { block =>
-      wallet.transactionProcessing
-        .processBlock(block)
-        .map(_ => ())
+      inFlightWork.track {
+        wallet.transactionProcessing
+          .processBlock(block)
+          .map(_ => ())
+      }
     }
     val callbacks = BitcoindCallbacks(onTxReceived = Vector(onTx),
                                       onBlockReceived = Vector(onBlock))

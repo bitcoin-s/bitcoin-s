@@ -12,7 +12,7 @@ import org.bitcoins.dlc.wallet.DLCWallet
 import org.bitcoins.node.NodeCallbacks
 import org.bitcoins.rpc.client.common.{BitcoindRpcClient, BitcoindVersion}
 import org.bitcoins.server.{BitcoinSAppConfig, BitcoindRpcBackendUtil}
-import org.bitcoins.server.util.CallbackUtil
+import org.bitcoins.server.util.{CallbackUtil, InFlightWork}
 import org.bitcoins.testkit.fixtures.BitcoinSFixture
 import org.bitcoins.testkit.keymanager.KeyManagerTestUtil
 import org.bitcoins.testkit.node.MockNodeApi
@@ -513,7 +513,7 @@ object BitcoinSWalletTest extends WalletLogger {
   def createNeutrinoNodeCallbacksForWallet(
       wallet: Wallet
   )(implicit system: ActorSystem): Future[NodeCallbacks] = {
-    CallbackUtil.createNeutrinoNodeCallbacksForWallet(wallet)
+    CallbackUtil.createNeutrinoNodeCallbacksForWallet(wallet, new InFlightWork)
   }
 
   /** Makes sure our wallet is fully funded with the default amounts specified

@@ -14,7 +14,7 @@ import org.bitcoins.dlc.wallet.DLCAppConfig
 import org.bitcoins.dlc.wallet.callback.DLCWalletCallbacks
 import org.bitcoins.keymanager.config.KeyManagerAppConfig
 import org.bitcoins.rpc.client.common.BitcoindRpcClient
-import org.bitcoins.server.util.CallbackUtil
+import org.bitcoins.server.util.{CallbackUtil, InFlightWork}
 import org.bitcoins.wallet.WalletHolder
 import org.bitcoins.wallet.callback.WalletCallbacks
 import org.bitcoins.wallet.config.WalletAppConfig
@@ -192,6 +192,9 @@ sealed trait DLCWalletLoaderApi
     */
   protected def installNodeCallbacks(): Future[NodeApiCallbacks[?]]
 
+  /** Node callbacks running against the loaded wallet, see [[InFlightWork]] */
+  protected val inFlightWork: InFlightWork = new InFlightWork
+
   /** Completed with the installed node callbacks on the first load */
   private val nodeCallbacksP: Promise[NodeApiCallbacks[?]] = Promise()
 
@@ -250,6 +253,9 @@ sealed trait DLCWalletLoaderApi
         _ = sessionRef.set(Some(session))
         _ <- walletHolder.replaceWallet(session.wallet)
         _ <- ensureNodeCallbacksInstalled()
+        // callbacks that started before the swap may still be using the
+        // previous wallet; let them finish before closing its databases
+        _ <- inFlightWork.awaitRunning()
         _ <- prevOpt match {
           case Some(prev) => prev.close()
           case None       => releaseStartupConfigs()
@@ -306,11 +312,12 @@ case class DLCWalletNeutrinoBackendLoader(
 
   override protected def installNodeCallbacks(): Future[NodeApiCallbacks[?]] = {
     import system.dispatcher
-    CallbackUtil.createNeutrinoNodeCallbacksForWallet(walletHolder).map {
-      callbacks =>
+    CallbackUtil
+      .createNeutrinoNodeCallbacksForWallet(walletHolder, inFlightWork)
+      .map { callbacks =>
         conf.nodeConf.replaceCallbacks(callbacks)
         callbacks
-    }
+      }
   }
 }
 
@@ -340,10 +347,11 @@ case class DLCWalletBitcoindBackendLoader(
 
   override protected def installNodeCallbacks(): Future[NodeApiCallbacks[?]] = {
     import system.dispatcher
-    CallbackUtil.createBitcoindNodeCallbacksForWallet(walletHolder).map {
-      callbacks =>
+    CallbackUtil
+      .createBitcoindNodeCallbacksForWallet(walletHolder, inFlightWork)
+      .map { callbacks =>
         bitcoind.bitcoindRpcAppConfig.replaceCallbacks(callbacks)
         callbacks
-    }
+      }
   }
 }

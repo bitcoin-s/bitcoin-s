@@ -2,7 +2,7 @@ package org.bitcoins.server
 
 import org.apache.pekko.stream.StreamDetachedException
 import org.bitcoins.asyncutil.AsyncUtil
-import org.bitcoins.server.util.CallbackUtil
+import org.bitcoins.server.util.{CallbackUtil, InFlightWork}
 import org.bitcoins.testkit.wallet.BitcoinSWalletTest
 import org.bitcoins.testkit.wallet.FundWalletUtil.FundedDLCWallet
 import org.bitcoins.testkitcore.Implicits.GeneratorOps
@@ -38,7 +38,8 @@ class CallBackUtilTest extends BitcoinSWalletTest {
       }
 
       val callbacksF =
-        CallbackUtil.createBitcoindNodeCallbacksForWallet(wallet)
+        CallbackUtil.createBitcoindNodeCallbacksForWallet(wallet,
+                                                          new InFlightWork)
       for {
         tx1 <- tx1F
         tx2 <- tx2F
@@ -79,7 +80,8 @@ class CallBackUtilTest extends BitcoinSWalletTest {
       }
 
       val callbacksF =
-        CallbackUtil.createNeutrinoNodeCallbacksForWallet(wallet)
+        CallbackUtil.createNeutrinoNodeCallbacksForWallet(wallet,
+                                                          new InFlightWork)
       for {
         tx1 <- tx1F
         tx2 <- tx2F
