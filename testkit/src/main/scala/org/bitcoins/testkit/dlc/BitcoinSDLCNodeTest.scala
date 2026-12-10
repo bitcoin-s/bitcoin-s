@@ -3,7 +3,6 @@ package org.bitcoins.testkit.dlc
 import com.typesafe.config.ConfigFactory
 import org.bitcoins.dlc.node.DLCNode
 import org.bitcoins.dlc.wallet.DLCWallet
-import org.bitcoins.rpc.util.RpcUtil
 import org.bitcoins.server.BitcoinSAppConfig
 import org.bitcoins.testkit.tor.CachedTor
 import org.bitcoins.testkit.wallet.BitcoinSWalletTest.destroyDLCWallet
@@ -16,7 +15,7 @@ trait BitcoinSDLCNodeTest extends BitcoinSWalletTest with CachedTor {
   override protected def getFreshConfig: BitcoinSAppConfig = {
     val dlcListenWithSegwitWallet = ConfigFactory
       .parseString(
-        s"""bitcoin-s.dlcnode.listen = "127.0.0.1:${RpcUtil.randomPort}" """
+        s"""bitcoin-s.dlcnode.listen = "127.0.0.1:0" """
       )
       .withFallback(BaseWalletTest.segwitWalletConf)
 

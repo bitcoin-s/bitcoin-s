@@ -157,11 +157,10 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
 
   it must "execute getdlchostaddress" in { case clientServer =>
     val port = clientServer.server.getPort
-    exec(port, "getdlchostaddress").map { response =>
-      val expected =
-        clientServer.appConfig.dlcNodeConf.listenAddress.toString
-      assert(response == expected)
-    }
+    for {
+      response <- exec(port, "getdlchostaddress")
+      expected <- clientServer.dlcNode.getHostAddress
+    } yield assert(response == expected.toString)
   }
 
   it must "execute offers-list" in { case clientServer =>
@@ -206,11 +205,11 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
 
   it must "execute dlc-contact-add" in { case clientServer =>
     val port = clientServer.server.getPort
-    val dlcNodePort = clientServer.appConfig.dlcNodeConf.listenAddress.getPort
     val dlcDb = DLCWalletUtil.sampleDLCDb
     val dlcId = dlcDb.dlcId.hex
-    val peerAddress = s"localhost:$dlcNodePort"
     for {
+      dlcAddress <- clientServer.dlcNode.getHostAddress
+      peerAddress = s"localhost:${dlcAddress.getPort}"
       _ <- clientServer.walletApi.dlcDAO.create(dlcDb)
       _ <- exec(port, "contact-add", "bob", peerAddress, "memo")
       response <- exec(port, "dlc-contact-add", dlcId, peerAddress)
@@ -223,16 +222,16 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
 
   it must "execute offer-send" in { case clientServer =>
     val port = clientServer.server.getPort
-    val dlcNodePort = clientServer.appConfig.dlcNodeConf.listenAddress.getPort
-    val peerAddress = s"localhost:$dlcNodePort"
     val tempContractId = DLCWalletUtil.sampleDLCOffer.tempContractId.hex
-    exec(port,
-         "offer-send",
-         MockDLCNodeApi.offerLnMessageHex,
-         peerAddress,
-         "message").map { response =>
-      assert(response == tempContractId)
-    }
+    for {
+      dlcAddress <- clientServer.dlcNode.getHostAddress
+      peerAddress = s"localhost:${dlcAddress.getPort}"
+      response <- exec(port,
+                       "offer-send",
+                       MockDLCNodeApi.offerLnMessageHex,
+                       peerAddress,
+                       "message")
+    } yield assert(response == tempContractId)
   }
 
   it must "fail authentication when an invalid password is provided" in {

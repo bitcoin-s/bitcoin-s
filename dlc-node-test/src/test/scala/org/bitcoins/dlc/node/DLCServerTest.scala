@@ -7,7 +7,6 @@ import org.bitcoins.core.api.node.Peer
 import org.bitcoins.core.number.UInt16
 import org.bitcoins.core.protocol.BigSizeUInt
 import org.bitcoins.core.protocol.tlv.{LnMessage, PingTLV, PongTLV}
-import org.bitcoins.rpc.util.RpcUtil
 import org.bitcoins.testkit.util.BitcoinSActorFixtureWithDLCWallet
 import org.bitcoins.testkit.wallet.FundWalletUtil.FundedDLCWallet
 import org.scalatest.{Assertion, FutureOutcome}
@@ -36,11 +35,9 @@ class DLCServerTest extends BitcoinSActorFixtureWithDLCWallet {
   }
 
   it must "send/receive Ping and Pong TLVs over clearnet" in { dlcWalletApi =>
-    val port = RpcUtil.randomPort
+    // port 0 lets the OS pick a free port, we connect to whatever we got
     val bindAddress =
-      new InetSocketAddress("0.0.0.0", port)
-    val connectAddress =
-      InetSocketAddress.createUnresolved("localhost", port)
+      new InetSocketAddress("0.0.0.0", 0)
 
     var serverConnectionHandlerOpt = Option.empty[ActorRef]
     val serverProbe = TestProbe()
@@ -62,7 +59,9 @@ class DLCServerTest extends BitcoinSActorFixtureWithDLCWallet {
     )
 
     val resultF: Future[Future[Assertion]] = for {
-      _ <- boundAddressPromise.future
+      boundAddress <- boundAddressPromise.future
+      connectAddress =
+        InetSocketAddress.createUnresolved("localhost", boundAddress.getPort)
       connectedAddressPromise = Promise[InetSocketAddress]()
     } yield {
       var clientConnectionHandlerOpt = Option.empty[ActorRef]

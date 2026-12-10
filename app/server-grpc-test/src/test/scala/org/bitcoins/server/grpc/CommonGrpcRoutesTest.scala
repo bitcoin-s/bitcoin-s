@@ -2,7 +2,6 @@ package org.bitcoins.server.grpc
 
 import io.grpc.{Status, StatusRuntimeException}
 import org.bitcoins.core.util.EnvUtil
-import org.bitcoins.rpc.util.RpcUtil
 import org.bitcoins.testkit.chain.MockChainApi
 import org.bitcoins.testkit.dlc.MockDLCNodeApi
 import org.bitcoins.testkit.fixtures.ServerGrpcFixture
@@ -51,12 +50,11 @@ class CommonGrpcRoutesTest extends ServerGrpcFixture {
 
   it must "authenticate with the configured password" in { clientServer =>
     val password = "topsecret"
-    val port = RpcUtil.randomPort
     val dlcNode = MockDLCNodeApi.fresh()
     val server = new ServerGrpc(
       datadir = FileUtil.tmpDir().toPath,
       rpchost = "localhost",
-      port = port,
+      port = 0,
       rpcPassword = password,
       chainApi = MockChainApi,
       network = network,
@@ -64,24 +62,10 @@ class CommonGrpcRoutesTest extends ServerGrpcFixture {
       nodeApiF = Future.successful(clientServer.nodeApi),
       dlcNodeF = Future.successful(dlcNode)
     )
-    val clientSettings = org.apache.pekko.grpc.GrpcClientSettings
-      .connectToServiceAt("localhost", port)
-      .withTls(false)
-      .withCallCredentials(GrpcAuth.basicCallCredentials(password))
-    val client = CommonRoutesClient(clientSettings)
 
-    val resultF = for {
-      _ <- server.start()
-      response <- client.getVersion(GetVersionRequest())
-    } yield response
-
-    resultF
-      .transformWith { result =>
-        client
-          .close()
-          .flatMap(_ => server.stop())
-          .transform(_ => result)
-      }
+    withAuthClient(server, password) { client =>
+      client.getVersion(GetVersionRequest())
+    }
       .map { response =>
         assert(response.version == Option(EnvUtil.getVersion))
       }
@@ -90,12 +74,11 @@ class CommonGrpcRoutesTest extends ServerGrpcFixture {
   it must "reject authentication with an invalid password" in { _ =>
     val serverPassword = "topsecret"
     val clientPassword = "wrong-password"
-    val port = RpcUtil.randomPort
     val dlcNode = MockDLCNodeApi.fresh()
     val server = new ServerGrpc(
       datadir = FileUtil.tmpDir().toPath,
       rpchost = "localhost",
-      port = port,
+      port = 0,
       rpcPassword = serverPassword,
       chainApi = MockChainApi,
       network = network,
@@ -103,28 +86,34 @@ class CommonGrpcRoutesTest extends ServerGrpcFixture {
       nodeApiF = Future.successful(MockNodeApi),
       dlcNodeF = Future.successful(dlcNode)
     )
-    val clientSettings = org.apache.pekko.grpc.GrpcClientSettings
-      .connectToServiceAt("localhost", port)
-      .withTls(false)
-      .withCallCredentials(GrpcAuth.basicCallCredentials(clientPassword))
-    val client = CommonRoutesClient(clientSettings)
 
-    val resultF = for {
-      _ <- server.start()
-      err <- client.getVersion(GetVersionRequest()).failed
-    } yield err
-
-    resultF
-      .transformWith { result =>
-        client
-          .close()
-          .flatMap(_ => server.stop())
-          .transform(_ => result)
-      }
+    withAuthClient(server, clientPassword) { client =>
+      client.getVersion(GetVersionRequest()).failed
+    }
       .map { err =>
         assert(err.isInstanceOf[StatusRuntimeException])
         val grpcErr = err.asInstanceOf[StatusRuntimeException]
         assert(grpcErr.getStatus.getCode == Status.Code.UNAUTHENTICATED)
       }
+  }
+
+  /** Starts `server`, which binds port 0, then connects a client to the port it
+    * got. Closes the client and stops the server once `f` completes.
+    */
+  private def withAuthClient[T](server: ServerGrpc, password: String)(
+      f: CommonRoutesClient => Future[T]): Future[T] = {
+    server.start().flatMap { _ =>
+      val clientSettings = org.apache.pekko.grpc.GrpcClientSettings
+        .connectToServiceAt("localhost", server.getPort)
+        .withTls(false)
+        .withCallCredentials(GrpcAuth.basicCallCredentials(password))
+      val client = CommonRoutesClient(clientSettings)
+      f(client).transformWith { result =>
+        client
+          .close()
+          .flatMap(_ => server.stop())
+          .transform(_ => result)
+      }
+    }
   }
 }

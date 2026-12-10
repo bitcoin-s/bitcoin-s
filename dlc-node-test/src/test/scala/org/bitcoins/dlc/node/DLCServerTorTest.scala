@@ -9,7 +9,6 @@ import org.bitcoins.core.number.UInt16
 import org.bitcoins.core.protocol.BigSizeUInt
 import org.bitcoins.core.protocol.tlv.{LnMessage, PingTLV, PongTLV}
 import org.bitcoins.dlc.node.DLCDataHandler.Received
-import org.bitcoins.rpc.util.RpcUtil
 import org.bitcoins.server.BitcoinSAppConfig
 import org.bitcoins.testkit.tor.CachedTor
 import org.bitcoins.testkit.util.{BitcoinSActorFixtureWithDLCWallet, TorUtil}
@@ -54,16 +53,10 @@ class DLCServerTorTest
 
     val resultF: Future[Assertion] = withTempFile("onion_", "_private_key") {
       pkFile =>
-        val port = RpcUtil.randomPort
+        // port 0 lets the OS pick a free port, the hidden service is pointed
+        // at whatever we got
         val bindAddress =
-          new InetSocketAddress("0.0.0.0", port)
-
-        val connectAddressF = TorController.setUpHiddenService(
-          torControlAddress,
-          TorProtocolHandler.SafeCookie(),
-          pkFile.toPath,
-          port
-        )
+          new InetSocketAddress("0.0.0.0", 0)
 
         var serverConnectionHandlerOpt = Option.empty[ActorRef]
         val serverProbe = TestProbe()
@@ -85,9 +78,14 @@ class DLCServerTorTest
         )
 
         val resultF: Future[Future[Assertion]] = for {
-          _ <- boundAddressPromise.future
+          boundAddress <- boundAddressPromise.future
           connectedAddressPromise = Promise[InetSocketAddress]()
-          connectAddress <- connectAddressF
+          connectAddress <- TorController.setUpHiddenService(
+            torControlAddress,
+            TorProtocolHandler.SafeCookie(),
+            pkFile.toPath,
+            boundAddress.getPort
+          )
         } yield {
           var clientConnectionHandlerOpt = Option.empty[ActorRef]
           val clientProbe = TestProbe()

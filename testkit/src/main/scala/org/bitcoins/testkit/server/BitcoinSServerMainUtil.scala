@@ -8,7 +8,6 @@ import org.bitcoins.rpc.config.{
   BitcoindInstanceLocal,
   BitcoindInstanceRemote
 }
-import org.bitcoins.rpc.util.RpcUtil
 import org.bitcoins.server.BitcoinSAppConfig
 import org.bitcoins.testkit.BitcoinSTestAppConfig
 import org.bitcoins.testkit.util.{FileUtil, TorUtil}
@@ -37,7 +36,7 @@ object BitcoinSServerMainUtil {
          |bitcoin-s.node.mode=bitcoind
          |bitcoin-s.tor.enabled=${TorUtil.torEnabled}
          |bitcoin-s.proxy.enabled=${TorUtil.torEnabled}
-         |bitcoin-s.dlcnode.listen = "0.0.0.0:${RpcUtil.randomPort}"
+         |bitcoin-s.dlcnode.listen = "0.0.0.0:0"
          |bitcoin-s.server.rpcport = 0
          |bitcoin-s.server.wsport = 0
          |bitcoin-s.server.password=topsecret

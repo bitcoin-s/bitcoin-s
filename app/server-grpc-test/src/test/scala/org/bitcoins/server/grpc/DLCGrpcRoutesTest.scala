@@ -20,11 +20,10 @@ class DLCGrpcRoutesTest extends ServerGrpcFixture {
 
   it must "getdlchostaddress" in { case clientServer =>
     val client = clientServer.client
-    client.getDlcHostAddress(GetDlcHostAddressRequest()).map { response =>
-      val expected =
-        s"${clientServer.appConfig.dlcNodeConf.listenAddress}"
-      assert(response.address == expected)
-    }
+    for {
+      response <- client.getDlcHostAddress(GetDlcHostAddressRequest())
+      expected <- clientServer.dlcNode.getHostAddress
+    } yield assert(response.address == expected.toString)
   }
 
   it must "createcontractinfo" in { case clientServer =>
@@ -76,14 +75,14 @@ class DLCGrpcRoutesTest extends ServerGrpcFixture {
     val client = clientServer.client
     val offer = MockDLCNodeApi.offerLnMessageHex
     val tempContractId = DLCWalletUtil.sampleDLCOffer.tempContractId.hex
-    val port = clientServer.appConfig.dlcNodeConf.listenAddress.getPort
-    val peerAddress = s"localhost:$port"
-    val request = OfferSendRequest(offerOrTempContractId = offer,
-                                   peerAddress = peerAddress,
-                                   message = "test message")
-    client.offerSend(request).map { response =>
-      assert(response.tempContractId == tempContractId)
-    }
+    for {
+      dlcAddress <- clientServer.dlcNode.getHostAddress
+      peerAddress = s"localhost:${dlcAddress.getPort}"
+      request = OfferSendRequest(offerOrTempContractId = offer,
+                                 peerAddress = peerAddress,
+                                 message = "test message")
+      response <- client.offerSend(request)
+    } yield assert(response.tempContractId == tempContractId)
   }
 
   it must "contact-add and contacts-list" in { case clientServer =>
