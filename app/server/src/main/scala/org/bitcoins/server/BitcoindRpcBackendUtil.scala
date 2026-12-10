@@ -541,8 +541,6 @@ object BitcoindRpcBackendUtil extends BitcoinSLogger {
   )(implicit system: ActorSystem): Future[Option[Future[Done]]] = {
     import system.dispatcher
     val atomicPrevCount = new AtomicInteger(prevCount)
-    val queueSource: Source[Int, SourceQueueWithComplete[Int]] =
-      BackpressureSourceQueue.source[Int](16)
     val numParallelism = FutureUtil.getParallelism
 
     val fetchBlocksFlow =
@@ -573,47 +571,42 @@ object BitcoindRpcBackendUtil extends BitcoinSLogger {
       fetchBlocksFlow.toMat(processBlockSink)(Keep.right)
     }
 
-    val (queue, doneF) = queueSource
-      .mapAsync(parallelism = numParallelism) { (height: Int) =>
-        bitcoind.getBlockHash(height)
-      }
-      .map { hash =>
-        val _ = atomicPrevCount.incrementAndGet()
-        hash
-      }
-      .toMat(fetchAndProcessBlockSink)(Keep.both)
-      .run()
     logger.debug("Polling bitcoind for block count")
 
-    val resF: Future[Unit] = for {
-      count <- bitcoind.getBlockCount()
-      retval <- {
-        if (prevCount < count) {
-          logger.info(
-            s"Bitcoind has new block(s), requesting... ${count - prevCount} blocks"
-          )
-          val setSyncFlagF = setSyncingFlag(true, bitcoind, chainCallbacksOpt)
-          setSyncFlagF.map { _ =>
-            // use .tail so we don't process the previous block that we already did
-            val range = prevCount.to(count).tail
-            range.foreach(r => queue.offer(r))
-          }
-        } else if (prevCount > count) {
-          Future.failed(
-            new RuntimeException(
-              s"Bitcoind is at a block height ($count) before the wallet's ($prevCount)"
-            )
-          )
-        } else {
-          logger.debug(s"In sync $prevCount count=$count")
-          Future.unit
+    bitcoind.getBlockCount().flatMap { count =>
+      if (prevCount < count) {
+        logger.info(
+          s"Bitcoind has new block(s), requesting... ${count - prevCount} blocks"
+        )
+        val setSyncFlagF = setSyncingFlag(true, bitcoind, chainCallbacksOpt)
+        setSyncFlagF.map { _ =>
+          // use .tail so we don't process the previous block that we already did
+          val range = prevCount.to(count).tail
+          // every height is known up front, so stream them directly. Offering
+          // them to a queue without waiting on each offer and then completing
+          // it dropped every height that didn't fit in the queue's buffer.
+          val doneF = Source(range)
+            .mapAsync(parallelism = numParallelism) { (height: Int) =>
+              bitcoind.getBlockHash(height)
+            }
+            .map { hash =>
+              val _ = atomicPrevCount.incrementAndGet()
+              hash
+            }
+            .runWith(fetchAndProcessBlockSink)
+          Some(doneF)
         }
+      } else if (prevCount > count) {
+        Future.failed(
+          new RuntimeException(
+            s"Bitcoind is at a block height ($count) before the wallet's ($prevCount)"
+          )
+        )
+      } else {
+        logger.debug(s"In sync $prevCount count=$count")
+        Future.successful(None)
       }
-    } yield {
-      queue.complete() // complete the stream after offering all heights we need to sync
-      retval
     }
-    resF.map(_ => Some(doneF))
   }
 
   def startBitcoindMempoolPolling(
