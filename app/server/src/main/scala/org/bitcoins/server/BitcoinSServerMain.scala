@@ -32,7 +32,6 @@ import org.bitcoins.dlc.wallet.*
 import org.bitcoins.feeprovider.*
 import org.bitcoins.node.Node
 import org.bitcoins.node.config.NodeAppConfig
-import org.bitcoins.node.models.NodeStateDescriptorDAO
 import org.bitcoins.commons.rpc.BitcoindException.InWarmUp
 import org.bitcoins.rpc.callback.BitcoindCallbacks
 import org.bitcoins.rpc.client.common.BitcoindRpcClient
@@ -45,7 +44,6 @@ import org.bitcoins.tor.config.TorAppConfig
 import org.bitcoins.wallet.WalletHolder
 import org.bitcoins.wallet.config.WalletAppConfig
 
-import java.sql.SQLException
 import java.time.Instant
 import scala.concurrent.duration.DurationInt
 import scala.concurrent.{Await, Future, Promise}
@@ -200,7 +198,8 @@ class BitcoinSServerMain(override val serverArgParser: ServerArgParser)(implicit
           walletHolder,
           chainApi,
           nodeApi = node,
-          sessionCallbacks = buildWalletSessionCallbacks(wsQueue)
+          sessionCallbacks = buildWalletSessionCallbacks(wsQueue),
+          lastLoadedWalletStore = lastLoadedWalletStore
         )
         walletLoaderApiOpt = Some(l)
         l
@@ -415,7 +414,8 @@ class BitcoinSServerMain(override val serverArgParser: ServerArgParser)(implicit
           bitcoind = bitcoind,
           nodeApi = bitcoind,
           feeProvider = feeProvider,
-          sessionCallbacks = buildWalletSessionCallbacks(wsQueue)
+          sessionCallbacks = buildWalletSessionCallbacks(wsQueue),
+          lastLoadedWalletStore = lastLoadedWalletStore
         )
 
         walletLoaderApiOpt = Some(l)
@@ -745,15 +745,11 @@ class BitcoinSServerMain(override val serverArgParser: ServerArgParser)(implicit
     tuple
   }
 
-  private lazy val nodeStateDAO: NodeStateDescriptorDAO =
-    NodeStateDescriptorDAO()(using ec, nodeConf)
+  private lazy val lastLoadedWalletStore: LastLoadedWalletStore =
+    LastLoadedWalletStore.nodeDb(nodeConf)
 
-  private def getLastLoadedWalletName(): Future[Option[String]] = {
-    nodeStateDAO
-      .getWalletName()
-      .recover { case _: SQLException => None }
-      .map(_.map(_.walletName))
-  }
+  private def getLastLoadedWalletName(): Future[Option[String]] =
+    lastLoadedWalletStore.get()
 
 }
 
