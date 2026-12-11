@@ -1,63 +1,69 @@
 package org.bitcoins.node
 
-import org.apache.pekko.stream.scaladsl.SourceQueue
-import org.bitcoins.commons.util.BackpressureSourceQueue
-import org.bitcoins.chain.config.ChainAppConfig
 import org.bitcoins.core.api.node.Peer
-import org.bitcoins.node.config.NodeAppConfig
-import org.bitcoins.node.networking.peer.{PeerConnection, PeerMessageSender}
-import org.bitcoins.server.BitcoinSAppConfig
-import org.bitcoins.testkit.BitcoinSTestAppConfig
-import org.bitcoins.testkit.node.NodeUnitTest
-import org.scalatest.FutureOutcome
+import org.bitcoins.testkitcore.util.BitcoinSUnitTest
+
 import java.net.InetSocketAddress
 
-class PeerStackTest extends NodeUnitTest {
+class PeerStackTest extends BitcoinSUnitTest {
 
-  override protected def getFreshConfig: BitcoinSAppConfig =
-    BitcoinSTestAppConfig.getNeutrinoWithEmbeddedDbTestConfig(
-      postgresOpt,
-      Vector.empty
-    )
-
-  override type FixtureParam = BitcoinSAppConfig
-  override def withFixture(test: OneArgAsyncTest): FutureOutcome =
-    withBitcoinSAppConfig(test)
+  private def peer(host: String): Peer =
+    Peer(InetSocketAddress.createUnresolved(host, 8333), None, None)
 
   behavior of "PeerStack"
 
   it must "not push the same ip address twice" in {
-    case param: BitcoinSAppConfig =>
-      implicit val chainAppConfig: ChainAppConfig = param.chainConf
-      implicit val nodeAppConfig: NodeAppConfig = param.nodeConf
-      val stack = PeerStack()
-      val queue: SourceQueue[NodeStreamMessage] = BackpressureSourceQueue
-        .source[NodeStreamMessage](1)
-        .preMaterialize()
-        ._1
-      val peer0 =
-        Peer(InetSocketAddress.createUnresolved("127.0.0.1", 8333), None, None)
-      val peerMessageSender0 = PeerMessageSender(PeerConnection(peer0, queue))
-      val pd0: PeerData =
-        PersistentPeerData(peer = peer0, peerMessageSender = peerMessageSender0)
+    val stack = PeerStack()
+    val c0 = PeerCandidate(peer("127.0.0.1"), isPersistent = true)
+    stack.pushAll(Vector(c0, c0), priority = 0)
+    assert(stack.size == 1)
 
-      stack.pushAll(Vector(pd0, pd0))
-      assert(stack.size == 1)
+    val c1 = PeerCandidate(peer("128.0.0.1"), isPersistent = false)
+    stack.pushAll(Vector(c1, c1), priority = 0)
+    assert(stack.size == 2)
+    assert(stack.pop() == c1)
+    assert(stack.pop() == c0)
+    assert(stack.size == 0)
+  }
 
-      val peer1 =
-        Peer(InetSocketAddress.createUnresolved("128.0.0.1", 8333), None, None)
+  it must "pop the highest priority candidate first" in {
+    val stack = PeerStack()
+    val low = PeerCandidate(peer("10.0.0.1"), isPersistent = false)
+    val high = PeerCandidate(peer("10.0.0.2"), isPersistent = true)
+    stack.push(high, priority = 2)
+    stack.push(low, priority = 0)
+    assert(stack.pop() == high)
+    assert(stack.pop() == low)
+  }
 
-      val peerMessageSender1 = PeerMessageSender(PeerConnection(peer1, queue))
+  it must "accept a peer again after it was popped or cleared" in {
+    val stack = PeerStack()
+    val c = PeerCandidate(peer("10.0.0.3"), isPersistent = false)
+    stack.push(c, priority = 0)
+    assert(stack.pop() == c)
+    stack.push(c, priority = 0)
+    assert(stack.size == 1)
+    stack.clear()
+    stack.push(c, priority = 0)
+    assert(stack.size == 1)
+  }
 
-      val pd1: PeerData =
-        PersistentPeerData(peer = peer1, peerMessageSender = peerMessageSender1)
+  it must "evict the lowest priority candidate when full, and forget it" in {
+    val stack = PeerStack()
+    val lows = 0.until(5000).toVector.map { i =>
+      PeerCandidate(peer(s"10.${i / 256}.${i % 256}.1"), isPersistent = false)
+    }
+    stack.pushAll(lows, priority = 0)
+    assert(stack.size == 5000)
 
-      stack.pushAll(Vector(pd1, pd1))
-      assert(stack.size == 2)
-      val popPd1 = stack.pop()
-      assert(popPd1 == pd1)
-      val popPd0 = stack.pop()
-      assert(popPd0 == pd0)
-      assert(stack.size == 0)
+    val high = PeerCandidate(peer("11.0.0.1"), isPersistent = true)
+    stack.push(high, priority = 1)
+    assert(stack.size == 5000)
+    assert(stack.pop() == high)
+
+    // the evicted candidate (the oldest low priority one) can be pushed again
+    val evicted = lows.head
+    stack.push(evicted, priority = 1)
+    assert(stack.pop() == evicted)
   }
 }
