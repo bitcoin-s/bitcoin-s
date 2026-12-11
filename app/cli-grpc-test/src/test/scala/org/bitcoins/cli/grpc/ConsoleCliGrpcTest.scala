@@ -13,6 +13,7 @@ import org.bitcoins.testkit.wallet.DLCWalletUtil
 import org.scalatest.FutureOutcome
 
 import java.nio.file.Files
+import java.nio.file.Path
 import scala.concurrent.{ExecutionContext, Future}
 
 class ConsoleCliGrpcTest extends ServerGrpcFixture {
@@ -26,9 +27,17 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
 
   behavior of "ConsoleCliGrpc"
 
-  private def exec(port: Int, args: String*): Future[String] = {
+  private def exec(
+      port: Int,
+      tlsCertPath: Path,
+      args: String*): Future[String] = {
     ConsoleCliGrpc.exec(
-      Vector("--rpcport", port.toString, "--password", rpcPassword) ++ args
+      Vector("--rpcport",
+             port.toString,
+             "--password",
+             rpcPassword,
+             "--tlscert",
+             tlsCertPath.toString) ++ args
     )
   }
 
@@ -43,8 +52,9 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
         )
         .render(2)
 
-    exec(port, "getversion").map { response =>
-      assert(response == expected)
+    exec(port, clientServer.appConfig.grpcTlsCertPath, "getversion").map {
+      response =>
+        assert(response == expected)
     }
   }
 
@@ -58,7 +68,10 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
     assert(!Files.exists(target))
     assert(!Files.exists(target.getParent))
 
-    exec(port, "zipdatadir", target.toString).map { response =>
+    exec(port,
+         clientServer.appConfig.grpcTlsCertPath,
+         "zipdatadir",
+         target.toString).map { response =>
       assert(response.isEmpty)
       assert(Files.exists(target))
     }
@@ -70,7 +83,7 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
     for {
       blockCount <- chainApi.getBlockCount()
       bestBlockHash <- chainApi.getBestBlockHash()
-      response <- exec(port, "getinfo")
+      response <- exec(port, clientServer.appConfig.grpcTlsCertPath, "getinfo")
     } yield {
       val expected = BitcoinSServerInfo(
         network = network,
@@ -89,7 +102,9 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
     val chainApi = clientServer.chainApi
     for {
       blockCount <- chainApi.getBlockCount()
-      response <- exec(port, "getblockcount")
+      response <- exec(port,
+                       clientServer.appConfig.grpcTlsCertPath,
+                       "getblockcount")
     } yield {
       assert(response == blockCount.toString)
     }
@@ -100,7 +115,9 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
     val chainApi = clientServer.chainApi
     for {
       filterCount <- chainApi.getFilterCount()
-      response <- exec(port, "getfiltercount")
+      response <- exec(port,
+                       clientServer.appConfig.grpcTlsCertPath,
+                       "getfiltercount")
     } yield {
       assert(response == filterCount.toString)
     }
@@ -111,7 +128,9 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
     val chainApi = clientServer.chainApi
     for {
       filterHeaderCount <- chainApi.getFilterHeaderCount()
-      response <- exec(port, "getfilterheadercount")
+      response <- exec(port,
+                       clientServer.appConfig.grpcTlsCertPath,
+                       "getfilterheadercount")
     } yield {
       assert(response == filterHeaderCount.toString)
     }
@@ -122,7 +141,9 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
     val chainApi = clientServer.chainApi
     for {
       bestBlockHash <- chainApi.getBestBlockHash()
-      response <- exec(port, "getbestblockhash")
+      response <- exec(port,
+                       clientServer.appConfig.grpcTlsCertPath,
+                       "getbestblockhash")
     } yield {
       assert(response == bestBlockHash.hex)
     }
@@ -133,7 +154,10 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
     // Use an unknown block hash - should return null
     val unknownHash = DoubleSha256DigestBE.empty.hex
 
-    exec(port, "getblockheader", unknownHash).map { response =>
+    exec(port,
+         clientServer.appConfig.grpcTlsCertPath,
+         "getblockheader",
+         unknownHash).map { response =>
       assert(response == "null")
     }
   }
@@ -143,7 +167,9 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
     val chainApi = clientServer.chainApi
     for {
       medianTimePast <- chainApi.getMedianTimePast()
-      response <- exec(port, "getmediantimepast")
+      response <- exec(port,
+                       clientServer.appConfig.grpcTlsCertPath,
+                       "getmediantimepast")
     } yield {
       assert(response == medianTimePast.toString)
     }
@@ -151,29 +177,38 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
 
   it must "execute getconnectioncount" in { case clientServer =>
     val port = clientServer.server.getPort
-    exec(port, "getconnectioncount").map { response =>
-      assert(response.toInt >= 0)
-    }
+    exec(port, clientServer.appConfig.grpcTlsCertPath, "getconnectioncount")
+      .map { response =>
+        assert(response.toInt >= 0)
+      }
   }
 
   it must "execute getdlchostaddress" in { case clientServer =>
     val port = clientServer.server.getPort
     for {
-      response <- exec(port, "getdlchostaddress")
+      response <- exec(port,
+                       clientServer.appConfig.grpcTlsCertPath,
+                       "getdlchostaddress")
       expected <- clientServer.dlcNode.getHostAddress
     } yield assert(response == expected.toString)
   }
 
   it must "execute offers-list" in { case clientServer =>
     val port = clientServer.server.getPort
-    exec(port, "incoming-offers-list").map { response =>
-      assert(response == "[]")
-    }
+    exec(port, clientServer.appConfig.grpcTlsCertPath, "incoming-offers-list")
+      .map { response =>
+        assert(response == "[]")
+      }
   }
 
   it must "execute addoffer" in { case clientServer =>
     val port = clientServer.server.getPort
-    exec(port, "addoffer", MockDLCNodeApi.offerLnMessageHex, "note", "peer-1")
+    exec(port,
+         clientServer.appConfig.grpcTlsCertPath,
+         "addoffer",
+         MockDLCNodeApi.offerLnMessageHex,
+         "note",
+         "peer-1")
       .map { response =>
         assert(response.nonEmpty)
       }
@@ -181,9 +216,11 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
 
   it must "execute removeoffer" in { case clientServer =>
     val port = clientServer.server.getPort
-    exec(port, "removeoffer", org.bitcoins.crypto.Sha256Digest.empty.hex).map {
-      response =>
-        assert(response == org.bitcoins.crypto.Sha256Digest.empty.hex)
+    exec(port,
+         clientServer.appConfig.grpcTlsCertPath,
+         "removeoffer",
+         org.bitcoins.crypto.Sha256Digest.empty.hex).map { response =>
+      assert(response == org.bitcoins.crypto.Sha256Digest.empty.hex)
     }
   }
 
@@ -191,11 +228,14 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
     val port = clientServer.server.getPort
     for {
       addResponse <- exec(port,
+                          clientServer.appConfig.grpcTlsCertPath,
                           "contact-add",
                           "alice",
                           "localhost:2862",
                           "memo")
-      listResponse <- exec(port, "contacts-list")
+      listResponse <- exec(port,
+                           clientServer.appConfig.grpcTlsCertPath,
+                           "contacts-list")
     } yield {
       assert(addResponse == "ok")
       val contacts = ujson.read(listResponse).arr
@@ -212,8 +252,17 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
       dlcAddress <- clientServer.dlcNode.getHostAddress
       peerAddress = s"localhost:${dlcAddress.getPort}"
       _ <- clientServer.walletApi.dlcDAO.create(dlcDb)
-      _ <- exec(port, "contact-add", "bob", peerAddress, "memo")
-      response <- exec(port, "dlc-contact-add", dlcId, peerAddress)
+      _ <- exec(port,
+                clientServer.appConfig.grpcTlsCertPath,
+                "contact-add",
+                "bob",
+                peerAddress,
+                "memo")
+      response <- exec(port,
+                       clientServer.appConfig.grpcTlsCertPath,
+                       "dlc-contact-add",
+                       dlcId,
+                       peerAddress)
     } yield {
       val json = ujson.read(response)
       assert(json.obj("dlcId").str == dlcId)
@@ -228,6 +277,7 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
       dlcAddress <- clientServer.dlcNode.getHostAddress
       peerAddress = s"localhost:${dlcAddress.getPort}"
       response <- exec(port,
+                       clientServer.appConfig.grpcTlsCertPath,
                        "offer-send",
                        MockDLCNodeApi.offerLnMessageHex,
                        peerAddress,
@@ -245,6 +295,8 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
             port.toString,
             "--password",
             "bad-password",
+            "--tlscert",
+            clientServer.appConfig.grpcTlsCertPath.toString,
             "getversion"
           ))
         .failed
@@ -260,5 +312,18 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
     assert(
       ConsoleCliGrpc.grpcPort(
         Config.empty.copy(rpcPortOpt = Some(1234))) == 1234)
+  }
+
+  it must "reject --tlscert together with --notls" in { case clientServer =>
+    ConsoleCliGrpc
+      .exec(
+        Vector("--rpcport",
+               clientServer.server.getPort.toString,
+               "--tlscert",
+               clientServer.appConfig.grpcTlsCertPath.toString,
+               "--notls",
+               "getversion"))
+      .failed
+      .map(err => assert(err.isInstanceOf[IllegalArgumentException]))
   }
 }

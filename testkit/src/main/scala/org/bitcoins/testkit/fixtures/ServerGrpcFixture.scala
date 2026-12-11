@@ -12,6 +12,7 @@ import org.bitcoins.server.grpc.{
   CommonRoutesClient,
   DLCRoutesClient,
   NodeRoutesClient,
+  GrpcClientTls,
   ServerGrpc
 }
 import org.bitcoins.testkit.BitcoinSTestAppConfig
@@ -62,9 +63,9 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
         serverPackageF
       _ <- server.start()
     } yield {
-      val clientSettings = GrpcClientSettings
-        .connectToServiceAt(host, server.getPort)
-        .withTls(false)
+      val clientSettings = GrpcClientTls
+        .TrustCert(appConfig.grpcTlsCertPath)
+        .configure(GrpcClientSettings.connectToServiceAt(host, server.getPort))
       val client: T = build(clientSettings)
       GrpcClientServerFixture(client,
                               server,
@@ -99,11 +100,15 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
         walletApi.walletApi
       )(using system)
       _ = appConfig.nodeConf.addCallbacks(nodeCallbacks)
+      // serve over TLS the same way the server does: a self-signed
+      // certificate generated in the config's datadir, which clients trust
+      tlsOpt = appConfig.grpcTlsOpt
       server = new ServerGrpc(
         tmpDir.toPath,
         host,
         0,
         rpcPassword = rpcPassword,
+        tlsOpt = tlsOpt,
         chainApi = chainApi,
         network = network,
         startedTorConfigF = Future.unit,
