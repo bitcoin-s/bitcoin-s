@@ -1,6 +1,7 @@
 package org.bitcoins.cli.grpc
 
 import io.grpc.{Status, StatusRuntimeException}
+import org.bitcoins.cli.Config
 import org.bitcoins.core.util.EnvUtil
 import org.bitcoins.commons.jsonmodels.BitcoinSServerInfo
 import org.bitcoins.crypto.DoubleSha256DigestBE
@@ -252,5 +253,12 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
           val grpcErr = err.asInstanceOf[StatusRuntimeException]
           assert(grpcErr.getStatus.getCode == Status.Code.UNAUTHENTICATED)
         }
+  }
+
+  it must "default to the gRPC port, not the HTTP port" in { _ =>
+    assert(ConsoleCliGrpc.grpcPort(Config.empty) == 10000)
+    assert(
+      ConsoleCliGrpc.grpcPort(
+        Config.empty.copy(rpcPortOpt = Some(1234))) == 1234)
   }
 }

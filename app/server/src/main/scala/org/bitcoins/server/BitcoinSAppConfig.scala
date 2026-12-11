@@ -176,6 +176,12 @@ case class BitcoinSAppConfig(
 
   def rpcPassword: String = config.getString("bitcoin-s.server.password")
 
+  /** The port the gRPC server binds on, 0 to let the OS pick one */
+  def grpcPort: Int = config.getInt("bitcoin-s.server.grpc.port")
+
+  /** The address the gRPC server binds on */
+  def grpcBind: String = config.getString("bitcoin-s.server.grpc.bind")
+
   def exists(): Boolean = {
     baseDatadir.resolve("bitcoin-s.conf").toFile.isFile
   }

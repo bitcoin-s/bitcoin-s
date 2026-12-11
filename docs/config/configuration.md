@@ -354,6 +354,13 @@ bitcoin-s {
         
         # The basic auth password. It must me must be non empty.
         password = topsecret
+
+        grpc {
+            # The port we bind our gRPC server on
+            port = 10000
+            # The ip address we bind our gRPC server on
+            bind = "127.0.0.1"
+        }
     }
 
     oracle {
