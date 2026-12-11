@@ -2,7 +2,7 @@ package org.bitcoins.server.grpc
 
 import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.grpc.scaladsl.ServiceHandler
-import org.apache.pekko.http.scaladsl.Http
+import org.apache.pekko.http.scaladsl.{Http, HttpsConnectionContext}
 import org.apache.pekko.http.scaladsl.Http.ServerBinding
 import org.apache.pekko.http.scaladsl.model.{
   ContentType,
@@ -21,7 +21,7 @@ import org.bitcoins.core.api.chain.ChainApi
 import org.bitcoins.core.api.dlc.node.DLCNodeApi
 import org.bitcoins.core.api.node.NodeApi
 import org.bitcoins.core.config.BitcoinNetwork
-import org.bitcoins.core.util.StartStopAsync
+import org.bitcoins.core.util.{NetworkUtil, StartStopAsync}
 
 import java.net.InetSocketAddress
 import java.nio.charset.StandardCharsets
@@ -40,6 +40,10 @@ import scala.concurrent.Future
   *   the port to bind the server on (use 0 for a random available port)
   * @param rpcPassword
   *   the password required for HTTP Basic authentication on gRPC requests
+  * @param tlsOpt
+  *   the TLS context to serve gRPC over, see [[GrpcTls]]. Serving without TLS
+  *   sends the password in the clear, so it is only allowed when `rpchost` is a
+  *   loopback address.
   * @param chainApi
   *   the chain API used by chain gRPC routes
   * @param network
@@ -61,6 +65,7 @@ class ServerGrpc(
     rpchost: String,
     port: Int,
     rpcPassword: String,
+    tlsOpt: Option[HttpsConnectionContext],
     chainApi: ChainApi,
     network: BitcoinNetwork,
     startedTorConfigF: Future[Unit],
@@ -71,8 +76,13 @@ class ServerGrpc(
     with BitcoinSLogger {
   import system.dispatcher
 
+  require(
+    tlsOpt.isDefined || NetworkUtil.isLoopbackAddress(rpchost),
+    s"gRPC TLS must be enabled when binding to a non-loopback address, the password would otherwise be sent in plaintext (rpchost=$rpchost)"
+  )
+
   if (rpcPassword.isEmpty) {
-    if (rpchost == "localhost" || rpchost == "127.0.0.1") {
+    if (NetworkUtil.isLoopbackAddress(rpchost)) {
       logger.warn(s"RPC password is not set (rpchost=$rpchost)")
     } else {
       require(
@@ -183,8 +193,10 @@ class ServerGrpc(
     */
   override def start(): Future[Unit] = {
     authedHandlerF.flatMap { authedHandler =>
-      val bindingF = Http()
-        .newServerAt(rpchost, port)
+      val serverBuilder = Http().newServerAt(rpchost, port)
+      val bindingF = tlsOpt
+        .map(serverBuilder.enableHttps)
+        .getOrElse(serverBuilder)
         .bind(authedHandler)
       bindingF.map { b =>
         bindingOpt.set(Some(b))

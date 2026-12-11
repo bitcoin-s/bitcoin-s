@@ -811,6 +811,8 @@ object Deps {
   )
 
   val serverGrpc = List(
+    // generating and reading the gRPC TLS certificate and key
+    Compile.bcpkix,
     Compile.akkaHttp,
     Compile.akkaStream,
     Compile.akkaDiscovery,
