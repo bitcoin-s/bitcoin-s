@@ -2,6 +2,7 @@ package org.bitcoins.server
 
 import com.typesafe.config.{Config, ConfigFactory}
 import org.apache.pekko.actor.ActorSystem
+import org.apache.pekko.http.scaladsl.HttpsConnectionContext
 import org.bitcoins.chain.config.ChainAppConfig
 import org.bitcoins.commons.config.AppConfig.DEFAULT_BITCOIN_S_CONF_FILE
 import org.bitcoins.commons.config.{AppConfig, ConfigOps}
@@ -13,6 +14,7 @@ import org.bitcoins.dlc.wallet.DLCAppConfig
 import org.bitcoins.keymanager.config.KeyManagerAppConfig
 import org.bitcoins.node.config.NodeAppConfig
 import org.bitcoins.rpc.config.BitcoindRpcAppConfig
+import org.bitcoins.server.grpc.GrpcTls
 import org.bitcoins.server.util.{
   AppConfigMarker,
   StartedBitcoinSAppConfig,
@@ -25,6 +27,7 @@ import java.nio.file.{Files, Path, Paths}
 import java.util.concurrent.TimeUnit
 import scala.concurrent.Future
 import scala.concurrent.duration.{DurationInt, FiniteDuration}
+import scala.jdk.CollectionConverters._
 
 /** A unified config class for all submodules of Bitcoin-S that accepts
   * configuration. Thanks to implicit definitions in this case class' companion
@@ -181,6 +184,50 @@ case class BitcoinSAppConfig(
 
   /** The address the gRPC server binds on */
   def grpcBind: String = config.getString("bitcoin-s.server.grpc.bind")
+
+  /** Whether the gRPC server is served over TLS */
+  def grpcTlsEnabled: Boolean =
+    config.getBooleanOrElse("bitcoin-s.server.grpc.tls.enabled", true)
+
+  /** The gRPC server's TLS certificate, generated here if it doesn't exist */
+  def grpcTlsCertPath: Path =
+    config
+      .getStringOrNone("bitcoin-s.server.grpc.tls.cert-file")
+      .map(Paths.get(_))
+      .getOrElse(baseDatadir.resolve(GrpcTls.defaultCertFileName))
+
+  /** The gRPC server's TLS key, generated here if it doesn't exist */
+  def grpcTlsKeyPath: Path =
+    config
+      .getStringOrNone("bitcoin-s.server.grpc.tls.key-file")
+      .map(Paths.get(_))
+      .getOrElse(baseDatadir.resolve(GrpcTls.defaultKeyFileName))
+
+  /** The TLS context to serve gRPC over, or None if TLS is disabled. Generates
+    * a self-signed certificate at [[grpcTlsCertPath]] on first use, valid for
+    * [[grpcBind]] and [[grpcTlsExtraHosts]]; clients trust that file.
+    */
+  def grpcTlsOpt: Option[HttpsConnectionContext] = {
+    if (grpcTlsEnabled) {
+      Some(
+        GrpcTls.loadOrCreateServerContext(
+          certPath = grpcTlsCertPath,
+          keyPath = grpcTlsKeyPath,
+          hosts = grpcBind +: grpcTlsExtraHosts
+        ))
+    } else {
+      logger.warn(
+        s"gRPC TLS is disabled, the gRPC password is sent in plaintext (bind=$grpcBind)")
+      None
+    }
+  }
+
+  /** Extra host names and IPs for a generated gRPC TLS certificate */
+  def grpcTlsExtraHosts: Vector[String] = {
+    val key = "bitcoin-s.server.grpc.tls.extra-hosts"
+    if (config.hasPath(key)) config.getStringList(key).asScala.toVector
+    else Vector.empty
+  }
 
   def exists(): Boolean = {
     baseDatadir.resolve("bitcoin-s.conf").toFile.isFile
