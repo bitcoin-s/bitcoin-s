@@ -140,13 +140,24 @@ object ConsoleCliGrpc {
     }
   }
 
+  /** The gRPC server's default port, bitcoin-s.server.grpc.port in the server's
+    * reference.conf
+    */
+  val defaultGrpcPort: Int = 10000
+
+  /** The port to connect to: --rpcport if given, otherwise the gRPC server's
+    * default port. [[Config.rpcPort]] falls back to the HTTP server's port.
+    */
+  private[grpc] def grpcPort(config: Config): Int =
+    config.rpcPortOpt.getOrElse(defaultGrpcPort)
+
   def exec(command: CliGrpcCommand, config: Config)(implicit
       system: ActorSystem
   ): Future[String] = {
     import system.dispatcher
 
     val baseSettings = GrpcClientSettings
-      .connectToServiceAt(ConsoleCli.host, config.rpcPort)
+      .connectToServiceAt(ConsoleCli.host, grpcPort(config))
       .withTls(false)
     val clientSettings =
       if (config.rpcPassword.isEmpty) {

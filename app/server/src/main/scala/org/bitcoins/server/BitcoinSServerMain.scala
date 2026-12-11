@@ -510,13 +510,6 @@ class BitcoinSServerMain(override val serverArgParser: ServerArgParser)(implicit
       sys.error(s"Websocket server is not running"))
   }
 
-  /** The gRPC server listens on the port after the rpc port. When the rpc port
-    * is 0 (let the OS choose) the gRPC port is chosen by the OS as well.
-    */
-  private def grpcPortFor(rpcport: Int): Int = {
-    if (rpcport == 0) 0 else rpcport + 1
-  }
-
   private def startHttpServer(
       nodeApiF: Future[NodeApi],
       chainApi: ChainApi,
@@ -569,58 +562,30 @@ class BitcoinSServerMain(override val serverArgParser: ServerArgParser)(implicit
     val wsServerConfig =
       WsServerConfig(wsBindConfOpt.getOrElse("localhost"), wsPort = wsPort)
 
-    val server = {
-      serverCmdLineArgs.rpcPortOpt match {
-        case Some(rpcport) =>
-          val serverGrpcOpt =
-            Some(
-              new ServerGrpc(
-                datadir = conf.baseDatadir,
-                rpchost = rpcBindConfOpt.getOrElse("localhost"),
-                port = grpcPortFor(rpcport),
-                rpcPassword = conf.rpcPassword,
-                chainApi = chainApi,
-                network = nodeConf.network,
-                startedTorConfigF = torConfStarted,
-                nodeApiF = nodeApiF,
-                dlcNodeF = dlcNodeF
-              ))
-          Server(
-            conf = nodeConf,
-            handlersF = handlers,
-            rpcbindOpt = rpcBindConfOpt,
-            rpcport = rpcport,
-            rpcPassword = conf.rpcPassword,
-            wsConfigOpt = Some(wsServerConfig),
-            wsSource = wsSource,
-            serverGrpcOpt = serverGrpcOpt
-          )
-        case None =>
-          val serverGrpcOpt =
-            Some(
-              new ServerGrpc(
-                datadir = conf.baseDatadir,
-                rpchost = rpcBindConfOpt.getOrElse("localhost"),
-                port = grpcPortFor(conf.rpcPort),
-                rpcPassword = conf.rpcPassword,
-                chainApi = chainApi,
-                network = nodeConf.network,
-                startedTorConfigF = torConfStarted,
-                nodeApiF = nodeApiF,
-                dlcNodeF = dlcNodeF
-              ))
-          Server(
-            conf = nodeConf,
-            handlersF = handlers,
-            rpcbindOpt = rpcBindConfOpt,
-            rpcport = conf.rpcPort,
-            rpcPassword = conf.rpcPassword,
-            wsConfigOpt = Some(wsServerConfig),
-            wsSource = wsSource,
-            serverGrpcOpt = serverGrpcOpt
-          )
-      }
-    }
+    val serverGrpc = new ServerGrpc(
+      datadir = conf.baseDatadir,
+      rpchost = conf.grpcBind,
+      port = conf.grpcPort,
+      rpcPassword = conf.rpcPassword,
+      chainApi = chainApi,
+      network = nodeConf.network,
+      startedTorConfigF = torConfStarted,
+      nodeApiF = nodeApiF,
+      dlcNodeF = dlcNodeF
+    )
+
+    val rpcport = serverCmdLineArgs.rpcPortOpt.getOrElse(conf.rpcPort)
+
+    val server = Server(
+      conf = nodeConf,
+      handlersF = handlers,
+      rpcbindOpt = rpcBindConfOpt,
+      rpcport = rpcport,
+      rpcPassword = conf.rpcPassword,
+      wsConfigOpt = Some(wsServerConfig),
+      wsSource = wsSource,
+      serverGrpcOpt = Some(serverGrpc)
+    )
     val bindingF = server.start()
 
     bindingF.map { bindings =>

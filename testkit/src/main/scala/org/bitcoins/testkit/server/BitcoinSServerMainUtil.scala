@@ -39,6 +39,7 @@ object BitcoinSServerMainUtil {
          |bitcoin-s.dlcnode.listen = "0.0.0.0:0"
          |bitcoin-s.server.rpcport = 0
          |bitcoin-s.server.wsport = 0
+         |bitcoin-s.server.grpc.port = 0
          |bitcoin-s.server.password=topsecret
          |bitcoin-s.fee-provider.poll-interval = 1s
          |
