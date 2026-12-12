@@ -13,7 +13,7 @@ import org.bitcoins.core.config.RegTest
 import org.bitcoins.core.gcs.FilterHeader
 import org.bitcoins.core.p2p.CompactFilterMessage
 import org.bitcoins.core.protocol.{BlockStamp, P2PKHAddress}
-import org.bitcoins.core.protocol.blockchain.BlockHeader
+import org.bitcoins.core.protocol.blockchain.{Block, BlockHeader}
 import org.bitcoins.core.protocol.script.P2PKHScriptPubKey
 import org.bitcoins.core.protocol.transaction.Transaction
 import org.bitcoins.core.util.{FutureUtil, NetworkUtil}
@@ -175,8 +175,10 @@ class BitcoindRpcClient(override val instance: BitcoindInstance)(implicit
   override def downloadBlocks(
       blockHashes: Vector[DoubleSha256DigestBE]
   ): Future[Unit] = {
-    val callback =
-      bitcoindRpcAppConfig.callBacks.executeOnBlockReceivedCallbacks(_)
+    val callback = { (block: Block) =>
+      bitcoindRpcAppConfig.executeOnCallbacks(
+        _.executeOnBlockReceivedCallbacks(block))
+    }
     val graph: RunnableGraph[Future[Done]] = Source(blockHashes)
       .mapAsync(FutureUtil.getParallelism)(getBlockRaw)
       .toMat(Sink.foreachAsync(1)(callback))(Keep.right)

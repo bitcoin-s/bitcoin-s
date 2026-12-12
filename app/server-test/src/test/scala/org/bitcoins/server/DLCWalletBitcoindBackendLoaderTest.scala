@@ -1,5 +1,6 @@
 package org.bitcoins.server
 
+import org.apache.pekko.stream.StreamDetachedException
 import org.bitcoins.asyncutil.AsyncUtil
 import org.bitcoins.core.protocol.BitcoinAddress
 import org.bitcoins.dlc.wallet.callback.DLCWalletCallbacks
@@ -54,15 +55,15 @@ class DLCWalletBitcoindBackendLoaderTest extends WalletLoaderFixtures {
       }
   }
 
-  it must "keep delivering bitcoind blocks to the wallet after loading another wallet" in {
+  it must "deliver bitcoind blocks to the newly loaded wallet after a wallet switch" in {
     walletHolderWithLoader =>
       val loader = walletHolderWithLoader.loaderApi
       val walletHolder = walletHolderWithLoader.walletHolder
       val bitcoind = walletHolderWithLoader.bitcoind
+      val config = bitcoind.bitcoindRpcAppConfig
       for {
         _ <- loader.load(walletNameOpt = None, aesPasswordOpt = None)
-        // block polling captures the node callbacks once, at server startup
-        capturedCallbacks = bitcoind.bitcoindRpcAppConfig.callBacks
+        firstCallbacks = config.callBacks
         _ <- loader.load(
           walletNameOpt = Some("secondwallet"),
           aesPasswordOpt = None
@@ -70,12 +71,46 @@ class DLCWalletBitcoindBackendLoaderTest extends WalletLoaderFixtures {
         address <- walletHolder.getNewAddress()
         hashes <- bitcoind.generateToAddress(1, address)
         block <- bitcoind.getBlockRaw(hashes.head)
-        _ <- capturedCallbacks.executeOnBlockReceivedCallbacks(block)
+        // the first wallet's callbacks were replaced and stopped, so anything
+        // still holding them gets an error instead of feeding a closed wallet
+        _ <- recoverToSucceededIf[StreamDetachedException](
+          firstCallbacks.executeOnBlockReceivedCallbacks(block))
+        // producers read the installed callbacks for every element
+        _ <- config.executeOnCallbacks(_.executeOnBlockReceivedCallbacks(block))
         _ <- AsyncUtil.retryUntilSatisfiedF(
           () => walletHolder.getBalance().map(_ != CurrencyUnits.zero),
           250.millis
         )
       } yield succeed
+  }
+
+  it must "process blocks queued for the previous wallet into that wallet before closing it" in {
+    walletHolderWithLoader =>
+      val loader = walletHolderWithLoader.loaderApi
+      val walletHolder = walletHolderWithLoader.walletHolder
+      val bitcoind = walletHolderWithLoader.bitcoind
+      val numBlocks = 10
+      for {
+        _ <- loader.load(walletNameOpt = Some("firstwallet"),
+                         aesPasswordOpt = None)
+        firstCallbacks = bitcoind.bitcoindRpcAppConfig.callBacks
+        address <- walletHolder.getNewAddress()
+        hashes <- bitcoind.generateToAddress(numBlocks, address)
+        blocks <- Future.traverse(hashes)(bitcoind.getBlockRaw)
+        // queue the blocks without waiting for the wallet to process them,
+        // then switch wallets straight away
+        _ <- Future.traverse(blocks)(
+          firstCallbacks.executeOnBlockReceivedCallbacks)
+        _ <- loader.load(walletNameOpt = Some("secondwallet"),
+                         aesPasswordOpt = None)
+        secondUtxos <- walletHolder.utxoHandling.getUtxos()
+        _ <- loader.load(walletNameOpt = Some("firstwallet"),
+                         aesPasswordOpt = None)
+        firstUtxos <- walletHolder.utxoHandling.getUtxos()
+      } yield {
+        assert(secondUtxos.isEmpty)
+        assert(firstUtxos.size == numBlocks)
+      }
   }
 
   it must "register session callbacks on every wallet it loads" in {
