@@ -112,12 +112,12 @@ case class BitcoindCallbackStreamManager(
   override def executeOnTxReceivedCallbacks(
       tx: Transaction
   )(implicit ec: ExecutionContext): Future[Unit] = {
-    SourceQueueUtil.offer(txQueue, tx, "txQueue", maxBufferSize)
+    SourceQueueUtil.offer(txQueue, tx, "txQueue")
   }
 
   override def executeOnBlockReceivedCallbacks(
       block: Block
   )(implicit ec: ExecutionContext): Future[Unit] = {
-    SourceQueueUtil.offer(blockQueue, block, "blockQueue", maxBufferSize)
+    SourceQueueUtil.offer(blockQueue, block, "blockQueue")
   }
 }
