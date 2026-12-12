@@ -216,8 +216,19 @@ case class WalletCallbackStreamManager(
     callbacks.onFeeRateChanged
   }
 
+  /** Combines the callbacks this manager wraps with `other` and wraps the
+    * result in a single new manager. `other`'s handlers are read through its
+    * handler accessors, which a manager delegates to the callbacks it wraps, so
+    * adding two managers doesn't nest them.
+    *
+    * Previously this was `WalletCallbackStreamManager(other.+(this))`, which
+    * recursed forever when `other` was also a manager: each side's `+` called
+    * the other's.
+    *
+    * This manager's streams keep running, call [[stop()]] on it once it's
+    * replaced.
+    */
   override def +(other: WalletCallbacks): WalletCallbacks = {
-    val newCallbacks = other.+(this)
-    WalletCallbackStreamManager(newCallbacks)
+    copy(callbacks = callbacks.+(other))
   }
 }

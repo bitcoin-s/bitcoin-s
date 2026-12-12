@@ -85,9 +85,20 @@ case class DLCWalletCallbackStreamManager(
     callbacks.onOfferRemove
   }
 
+  /** Combines the callbacks this manager wraps with `other` and wraps the
+    * result in a single new manager. `other`'s handlers are read through its
+    * handler accessors, which a manager delegates to the callbacks it wraps, so
+    * adding two managers doesn't nest them.
+    *
+    * Previously this was `DLCWalletCallbackStreamManager(other.+(this))`, which
+    * recursed forever when `other` was also a manager: each side's `+` called
+    * the other's.
+    *
+    * This manager's streams keep running, call [[stop()]] on it once it's
+    * replaced.
+    */
   override def +(other: DLCWalletCallbacks): DLCWalletCallbacks = {
-    val newCallbacks = other.+(this)
-    DLCWalletCallbackStreamManager(newCallbacks)
+    copy(callbacks = callbacks.+(other))
   }
 
   override def start(): Future[Unit] = Future.unit
