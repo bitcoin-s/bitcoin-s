@@ -567,6 +567,7 @@ class BitcoinSServerMain(override val serverArgParser: ServerArgParser)(implicit
       rpchost = conf.grpcBind,
       port = conf.grpcPort,
       rpcPassword = conf.rpcPassword,
+      tlsOpt = conf.grpcTlsOpt,
       chainApi = chainApi,
       network = nodeConf.network,
       startedTorConfigF = torConfStarted,

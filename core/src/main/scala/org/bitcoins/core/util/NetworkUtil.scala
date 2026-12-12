@@ -108,6 +108,12 @@ abstract class NetworkUtil {
     }
   }
 
+  /** Checks if a host name or IP literal is a loopback address, resolving
+    * names. 0.0.0.0 and :: are wildcard addresses, not loopback.
+    */
+  def isLoopbackAddress(host: String): Boolean =
+    isLoopbackAddress(InetSocketAddress.createUnresolved(host, 0))
+
   /** Checks if the [[java.net.URI]] is pointing to a loopback address.
     *
     * @return

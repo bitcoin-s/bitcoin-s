@@ -31,7 +31,9 @@ class BitcoinSServerMainBitcoindTest
       val failF = for {
         _ <- server.start()
         cliConfig = Config(rpcPortOpt = Some(server.rpcPort),
-                           rpcPassword = "bad_password")
+                           rpcPassword = "bad_password",
+                           tlsCertOpt = None,
+                           noTls = false)
         infoT = ConsoleCli.exec(CliCommand.WalletInfo, cliConfig)
         _ <- AsyncUtil.nonBlockingSleep(1.second)
         _ <- server.stop()
@@ -53,10 +55,10 @@ class BitcoinSServerMainBitcoindTest
 
       for {
         _ <- server.start()
-        cliConfig = Config(
-          rpcPortOpt = Some(server.rpcPort),
-          rpcPassword = config.rpcPassword
-        )
+        cliConfig = Config(rpcPortOpt = Some(server.rpcPort),
+                           rpcPassword = config.rpcPassword,
+                           tlsCertOpt = None,
+                           noTls = false)
 
         info = ConsoleCli.exec(CliCommand.WalletInfo, cliConfig)
         balance = exec(GetBalance(isSats = true), cliConfig)
@@ -85,10 +87,10 @@ class BitcoinSServerMainBitcoindTest
 
     for {
       _ <- server.start()
-      cliConfig = Config(
-        rpcPortOpt = Some(server.rpcPort),
-        rpcPassword = config.rpcPassword
-      )
+      cliConfig = Config(rpcPortOpt = Some(server.rpcPort),
+                         rpcPassword = config.rpcPassword,
+                         tlsCertOpt = None,
+                         noTls = false)
       info = ConsoleCli.exec(CliCommand.WalletInfo, cliConfig)
       _ = assert(info.get.contains("\"walletName\": \"\""))
       balance =

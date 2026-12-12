@@ -360,6 +360,25 @@ bitcoin-s {
             port = 10000
             # The ip address we bind our gRPC server on
             bind = "127.0.0.1"
+
+            tls {
+                # Serve gRPC over TLS. Without it the password is sent in
+                # plaintext, so it can only be turned off when bind is a
+                # loopback address.
+                enabled = true
+
+                # Certificate and key to serve gRPC with, as PEM. They default
+                # to tls.cert and tls.key in the datadir. If neither exists a
+                # self-signed P-384 pair is generated there on startup; point
+                # bitcoin-s-cli-grpc at the certificate with --tlscert.
+                # cert-file = ""
+                # key-file = ""
+
+                # Extra host names and IP addresses to put in a generated
+                # certificate, besides localhost, 127.0.0.1, ::1, this
+                # machine's host name and bind
+                extra-hosts = []
+            }
         }
     }
 
@@ -458,6 +477,22 @@ pekko {
     }
 }
 ```
+
+## gRPC TLS
+
+The gRPC server is served over TLS by default. On first start it generates a
+self-signed certificate and key, `tls.cert` and `tls.key`, in the datadir
+(the key file is only readable by its owner). `bitcoin-s-cli-grpc` trusts
+`tls.cert` in the default datadir; for another datadir or a remote server, pass
+the certificate with `--tlscert <path>`.
+
+To use your own certificate, set `bitcoin-s.server.grpc.tls.cert-file` and
+`key-file`. To reach the server by a name or IP that isn't local, add it to
+`extra-hosts` and delete the generated pair so it's regenerated.
+
+TLS can only be disabled (`bitcoin-s.server.grpc.tls.enabled = false`) when
+`bitcoin-s.server.grpc.bind` is a loopback address, since the password would otherwise be sent in
+plaintext. Connect to such a server with `bitcoin-s-cli-grpc --notls`.
 
 ## Database configuration
 

@@ -65,6 +65,8 @@ import org.bitcoins.server.grpc.{
   GetVersionRequest,
   GetVersionResponse,
   GrpcAuth,
+  GrpcClientTls,
+  GrpcTls,
   IncomingOfferListResponse,
   IncomingOffersListRequest,
   NodeRoutesClient,
@@ -73,9 +75,11 @@ import org.bitcoins.server.grpc.{
   OfferSendRequest,
   ZipDataDirRequest
 }
+import org.bitcoins.commons.config.AppConfig
 import scopt.OParser
 import ujson.{Null, Num, Str}
 
+import java.nio.file.Path
 import java.time.Instant
 import scala.concurrent.Future
 import scala.util.{Failure, Success}
@@ -86,7 +90,7 @@ object ConsoleCliGrpc {
 
   // Global options that consume the following argument
   private val globalOptsWithArg: Set[String] =
-    Set("--host", "--rpcport", "--password")
+    Set("--host", "--rpcport", "--password", "--tlscert")
 
   // scopt's cmd() requires the subcommand token to precede any global options.
   // This reorders args so leading global options are moved after the first
@@ -109,10 +113,26 @@ object ConsoleCliGrpc {
     cmdAndArgs ++ globalOpts
   }
 
+  /** Where `bitcoin-s-cli-grpc` looks for the server's certificate if
+    * `--tlscert` isn't given: the server's default location
+    */
+  val defaultTlsCertPath: Path =
+    AppConfig.DEFAULT_BITCOIN_S_DATADIR.resolve(GrpcTls.defaultCertFileName)
+
+  /** How to connect, from the `--tlscert` and `--notls` options */
+  private[grpc] def clientTls(config: Config): Either[String, GrpcClientTls] =
+    (config.tlsCertOpt, config.noTls) match {
+      case (Some(_), true) =>
+        Left("--tlscert and --notls can't be used together")
+      case (_, true)           => Right(GrpcClientTls.Plaintext)
+      case (Some(cert), false) => Right(GrpcClientTls.TrustCert(cert))
+      case (None, false) => Right(GrpcClientTls.TrustCert(defaultTlsCertPath))
+    }
+
   def exec(args: Vector[String])(implicit
       system: ActorSystem): Future[String] = {
     val normalized = normalizeArgs(args)
-    OParser.parse(parser, normalized, Config()) match {
+    OParser.parse(parser, normalized, Config.empty) match {
       case None =>
         Future.failed(
           new RuntimeException(
@@ -153,12 +173,19 @@ object ConsoleCliGrpc {
 
   def exec(command: CliGrpcCommand, config: Config)(implicit
       system: ActorSystem
-  ): Future[String] = {
+  ): Future[String] = clientTls(config) match {
+    case Left(err)  => Future.failed(new IllegalArgumentException(err))
+    case Right(tls) => execWithTls(command, config, tls)
+  }
+
+  private def execWithTls(
+      command: CliGrpcCommand,
+      config: Config,
+      tls: GrpcClientTls)(implicit system: ActorSystem): Future[String] = {
     import system.dispatcher
 
-    val baseSettings = GrpcClientSettings
-      .connectToServiceAt(ConsoleCli.host, grpcPort(config))
-      .withTls(false)
+    val baseSettings = tls.configure(
+      GrpcClientSettings.connectToServiceAt(ConsoleCli.host, grpcPort(config)))
     val clientSettings =
       if (config.rpcPassword.isEmpty) {
         baseSettings

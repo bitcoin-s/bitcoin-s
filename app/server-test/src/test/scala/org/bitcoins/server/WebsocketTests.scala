@@ -150,10 +150,10 @@ class WebsocketTests extends BitcoinSServerMainBitcoindFixture {
     } yield {
       assert(response.response.status == StatusCodes.Unauthorized)
 
-      val cliConfig = Config(
-        rpcPortOpt = Some(server.rpcPort),
-        rpcPassword = "wrong password"
-      )
+      val cliConfig = Config(rpcPortOpt = Some(server.rpcPort),
+                             rpcPassword = "wrong password",
+                             tlsCertOpt = None,
+                             noTls = false)
       val cliResponse = exec(GetNewAddress(labelOpt = None), cliConfig)
 
       assert(cliResponse.isFailure)
@@ -166,10 +166,10 @@ class WebsocketTests extends BitcoinSServerMainBitcoindFixture {
   it must "receive updates when an address is generated" in {
     serverWithBitcoind =>
       val ServerWithBitcoind(_, server) = serverWithBitcoind
-      val cliConfig = Config(
-        rpcPortOpt = Some(server.rpcPort),
-        rpcPassword = server.conf.rpcPassword
-      )
+      val cliConfig = Config(rpcPortOpt = Some(server.rpcPort),
+                             rpcPassword = server.conf.rpcPassword,
+                             tlsCertOpt = None,
+                             noTls = false)
 
       val req = buildReq(server)
       val notificationsF: (
@@ -207,10 +207,10 @@ class WebsocketTests extends BitcoinSServerMainBitcoindFixture {
   it must "receive updates when a transaction is broadcast" in {
     serverWithBitcoind =>
       val ServerWithBitcoind(bitcoind, server) = serverWithBitcoind
-      val cliConfig = Config(
-        rpcPortOpt = Some(server.rpcPort),
-        rpcPassword = server.conf.rpcPassword
-      )
+      val cliConfig = Config(rpcPortOpt = Some(server.rpcPort),
+                             rpcPassword = server.conf.rpcPassword,
+                             tlsCertOpt = None,
+                             noTls = false)
 
       val req = buildReq(server)
       val tuple: (
@@ -252,10 +252,10 @@ class WebsocketTests extends BitcoinSServerMainBitcoindFixture {
   it must "receive updates when a transaction is processed" in {
     serverWithBitcoind =>
       val ServerWithBitcoind(bitcoind, server) = serverWithBitcoind
-      val cliConfig = Config(
-        rpcPortOpt = Some(server.rpcPort),
-        rpcPassword = server.conf.rpcPassword
-      )
+      val cliConfig = Config(rpcPortOpt = Some(server.rpcPort),
+                             rpcPassword = server.conf.rpcPassword,
+                             tlsCertOpt = None,
+                             noTls = false)
 
       val req = buildReq(server)
       val tuple: (
@@ -296,10 +296,10 @@ class WebsocketTests extends BitcoinSServerMainBitcoindFixture {
 
   it must "receive updates when a block is processed" in { serverWithBitcoind =>
     val ServerWithBitcoind(bitcoind, server) = serverWithBitcoind
-    val cliConfig = Config(
-      rpcPortOpt = Some(server.rpcPort),
-      rpcPassword = server.conf.rpcPassword
-    )
+    val cliConfig = Config(rpcPortOpt = Some(server.rpcPort),
+                           rpcPassword = server.conf.rpcPassword,
+                           tlsCertOpt = None,
+                           noTls = false)
 
     val req = buildReq(server)
     val tuple: (
@@ -340,10 +340,10 @@ class WebsocketTests extends BitcoinSServerMainBitcoindFixture {
   it must "get notifications for reserving and unreserving utxos" in {
     serverWithBitcoind =>
       val ServerWithBitcoind(_, server) = serverWithBitcoind
-      val cliConfig = Config(
-        rpcPortOpt = Some(server.rpcPort),
-        rpcPassword = server.conf.rpcPassword
-      )
+      val cliConfig = Config(rpcPortOpt = Some(server.rpcPort),
+                             rpcPassword = server.conf.rpcPassword,
+                             tlsCertOpt = None,
+                             noTls = false)
 
       val req = buildReq(server)
       val tuple: (
@@ -380,10 +380,10 @@ class WebsocketTests extends BitcoinSServerMainBitcoindFixture {
   it must "receive updates when an offer is added and removed" in {
     serverWithBitcoind =>
       val ServerWithBitcoind(_, server) = serverWithBitcoind
-      val cliConfig = Config(
-        rpcPortOpt = Some(server.rpcPort),
-        rpcPassword = server.conf.rpcPassword
-      )
+      val cliConfig = Config(rpcPortOpt = Some(server.rpcPort),
+                             rpcPassword = server.conf.rpcPassword,
+                             tlsCertOpt = None,
+                             noTls = false)
 
       val req = buildReq(server)
       val notificationsF: (
@@ -441,10 +441,10 @@ class WebsocketTests extends BitcoinSServerMainBitcoindFixture {
 
   it must "receive updates when a rescan is complete" in { serverWithBitcoind =>
     val ServerWithBitcoind(_, server) = serverWithBitcoind
-    val cliConfig = Config(
-      rpcPortOpt = Some(server.rpcPort),
-      rpcPassword = server.conf.rpcPassword
-    )
+    val cliConfig = Config(rpcPortOpt = Some(server.rpcPort),
+                           rpcPassword = server.conf.rpcPassword,
+                           tlsCertOpt = None,
+                           noTls = false)
 
     val req = buildReq(server)
     val tuple: (
@@ -537,10 +537,10 @@ class WebsocketTests extends BitcoinSServerMainBitcoindFixture {
 
   it must "receive dlc node updates" in { serverWithBitcoind =>
     val ServerWithBitcoind(_, server) = serverWithBitcoind
-    val cliConfig = Config(
-      rpcPortOpt = Some(server.rpcPort),
-      rpcPassword = server.conf.rpcPassword
-    )
+    val cliConfig = Config(rpcPortOpt = Some(server.rpcPort),
+                           rpcPassword = server.conf.rpcPassword,
+                           tlsCertOpt = None,
+                           noTls = false)
 
     val req = buildReq(server)
     val notificationsF: (

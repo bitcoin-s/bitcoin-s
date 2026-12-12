@@ -25,10 +25,10 @@ class BitcoinSServerMainBitcoindTorTest
       for {
         _ <- torF
         _ <- server.start()
-        cliConfig = Config(
-          rpcPortOpt = Some(server.rpcPort),
-          rpcPassword = config.rpcPassword
-        )
+        cliConfig = Config(rpcPortOpt = Some(server.rpcPort),
+                           rpcPassword = config.rpcPassword,
+                           tlsCertOpt = None,
+                           noTls = false)
 
         info = ConsoleCli.exec(CliCommand.WalletInfo, cliConfig)
         balance = exec(GetBalance(isSats = true), cliConfig)
