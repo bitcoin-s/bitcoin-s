@@ -476,16 +476,13 @@ case class PeerStack() {
   private val set: mutable.SortedSet[PeerOrdering] =
     mutable.SortedSet[PeerOrdering]().empty
 
-  /** The peers in [[set]], to check for duplicates without a linear scan */
-  private val peers: mutable.Set[Peer] = mutable.Set.empty
-
   def push(candidate: PeerCandidate, priority: Int): Unit = {
-    if (peers.contains(candidate.peer)) {
+    if (set.exists(_.candidate.peer == candidate.peer)) {
       // noop, we already have this peer in our stack
       ()
     } else if (set.size == maxSize) {
       if (set.head.priority < priority) {
-        remove(set.head)
+        set.remove(set.head)
         add(candidate, priority)
       }
     } else {
@@ -496,16 +493,13 @@ case class PeerStack() {
 
   def pop(): PeerCandidate = {
     val last = set.last
-    remove(last)
+    set.remove(last)
     last.candidate
   }
 
   def size: Int = set.size
 
-  def clear(): Unit = {
-    set.clear()
-    peers.clear()
-  }
+  def clear(): Unit = set.clear()
 
   def pushAll(candidates: Vector[PeerCandidate], priority: Int): Unit = {
     candidates.foreach(push(_, priority))
@@ -513,13 +507,6 @@ case class PeerStack() {
 
   private def add(candidate: PeerCandidate, priority: Int): Unit = {
     set.add(PeerOrdering(candidate, priority, id))
-    peers.add(candidate.peer)
     id += 1
-  }
-
-  private def remove(ordering: PeerOrdering): Unit = {
-    set.remove(ordering)
-    peers.remove(ordering.candidate.peer)
-    ()
   }
 }
