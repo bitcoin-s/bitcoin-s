@@ -6,7 +6,7 @@ import org.bitcoins.core.util.NetworkUtil
 import org.bitcoins.node.config.NodeAppConfig
 import org.bitcoins.node.networking.peer.ControlMessageHandler.ControlMessageHandlerState
 import org.bitcoins.node.util.PeerMessageSenderApi
-import org.bitcoins.node.{P2PLogger, PeerFinder}
+import org.bitcoins.node.{P2PLogger, PeerCandidate, PeerFinder}
 
 import scala.concurrent.{ExecutionContext, Future}
 import scala.util.{Failure, Success, Try}
@@ -83,8 +83,8 @@ case class ControlMessageHandler(peerFinder: PeerFinder)(implicit
             socket = inetAddress,
             socks5ProxyParams = nodeAppConfig.socks5ProxyParams
           )
-          val pd = peerFinder.buildPeerData(peer, isPersistent = false)
-          peerFinder.addToTry(Vector(pd), 0)
+          peerFinder.addToTry(Vector(PeerCandidate(peer, isPersistent = false)),
+                              priority = 0)
         }
       case addr: AddrV2Message =>
         val bytes = addr.bytes
@@ -99,12 +99,14 @@ case class ControlMessageHandler(peerFinder: PeerFinder)(implicit
         val priority = if (services.nodeCompactFilters) 1 else 0
         addr match {
           case IPv4AddrV2Message(_, _, _, _) | IPv6AddrV2Message(_, _, _, _) =>
-            val pd = peerFinder.buildPeerData(peer, isPersistent = false)
-            peerFinder.addToTry(Vector(pd), priority = priority)
+            peerFinder.addToTry(
+              Vector(PeerCandidate(peer, isPersistent = false)),
+              priority = priority)
           case TorV3AddrV2Message(_, _, _, _) =>
             if (nodeAppConfig.torConf.enabled) {
-              val pd = peerFinder.buildPeerData(peer, isPersistent = false)
-              peerFinder.addToTry(Vector(pd), priority)
+              peerFinder.addToTry(
+                Vector(PeerCandidate(peer, isPersistent = false)),
+                priority = priority)
             }
           case n => logger.info(s"Unsupported network. Skipping. network=$n")
         }

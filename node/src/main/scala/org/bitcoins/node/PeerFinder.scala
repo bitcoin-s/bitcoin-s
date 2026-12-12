@@ -180,9 +180,9 @@ case class PeerFinder(
       val start = System.currentTimeMillis()
       isStarted.set(true)
       val peersToTry = (paramPeers ++ getPeersFromConfig).distinct
-      val pds = peersToTry.map(p => buildPeerData(p, isPersistent = true))
+      val candidates = peersToTry.map(PeerCandidate(_, isPersistent = true))
       // higher priority for param peers
-      _peersToTry.pushAll(pds, priority = 2)
+      _peersToTry.pushAll(candidates, priority = 2)
 
       val peerDiscoveryF = if (nodeAppConfig.enablePeerDiscovery) {
         val startedF = for {
@@ -210,10 +210,11 @@ case class PeerFinder(
 
           }
         } yield {
-          val pds = peersDbs.map(p => buildPeerData(p, isPersistent = false))
-          _peersToTry.pushAll(pds)
-          val dbPds = dbCf.map(p => buildPeerData(p, isPersistent = false))
-          _peersToTry.pushAll(dbPds, priority = 1)
+          val candidates =
+            peersDbs.map(PeerCandidate(_, isPersistent = false))
+          _peersToTry.pushAll(candidates, priority = 0)
+          val dbCandidates = dbCf.map(PeerCandidate(_, isPersistent = false))
+          _peersToTry.pushAll(dbCandidates, priority = 1)
           peerConnectionCancellableOpt = Some(peerConnectionScheduler())
           this
         }
@@ -349,22 +350,15 @@ case class PeerFinder(
     _peerData.get(peer)
   }
 
-  def addToTry(peers: Vector[PeerData], priority: Int = 0): Unit = {
+  /** Adds peers to try connecting to later. No connection state is created for
+    * them until they are tried.
+    */
+  def addToTry(peers: Vector[PeerCandidate], priority: Int): Unit = {
     _peersToTry.pushAll(peers, priority)
   }
 
   def onVersionMessage(peer: Peer, versionMsg: VersionMessage): Option[Unit] = {
     getPeerData(peer).map(_.setVersionMessage(versionMsg))
-  }
-
-  def buildPeerData(p: Peer, isPersistent: Boolean): PeerData = {
-    val peerConnection = PeerConnection(p, queue)
-    val peerMessageSender = PeerMessageSender(peerConnection)
-    if (isPersistent) {
-      PersistentPeerData(peer = p, peerMessageSender = peerMessageSender)
-    } else {
-      AttemptToConnectPeerData(p, peerMessageSender)
-    }
   }
 
   /** Attempts to connect to various peers on the p2p network. Try to get more
@@ -387,9 +381,9 @@ case class PeerFinder(
           val pdsF = getPeersFromDnsSeeds
             .map { dnsPeers =>
               val shuffled = Random.shuffle(getPeersFromResources ++ dnsPeers)
-              val pds =
-                shuffled.map(p => buildPeerData(p, isPersistent = false))
-              _peersToTry.pushAll(pds)
+              _peersToTry.pushAll(
+                shuffled.map(PeerCandidate(_, isPersistent = false)),
+                priority = 0)
             }
             .map(_ => ())
           pdsF
@@ -401,9 +395,9 @@ case class PeerFinder(
         dbPeersDb <- dbPeersDbF
         dbPeers = dbPeersDb.map(_.peer(nodeAppConfig.socks5ProxyParams))
       } yield {
-        val pds = paramPeers.map(buildPeerData(_, isPersistent = true))
-        val dbPds = dbPeers.map(buildPeerData(_, isPersistent = false))
-        _peersToTry.pushAll(pds ++ dbPds)
+        val candidates = paramPeers.map(PeerCandidate(_, isPersistent = true))
+        val dbCandidates = dbPeers.map(PeerCandidate(_, isPersistent = false))
+        _peersToTry.pushAll(candidates ++ dbCandidates, priority = 0)
       }
 
       val peersToTryF = paramPdsF.map { _ =>
@@ -428,10 +422,7 @@ case class PeerFinder(
                 isDisconnected <- isDisconnectedF
                 _ <- {
                   if (isDisconnected) {
-                    tryPeer(
-                      peer = p.peer,
-                      isPersistent = p.isInstanceOf[PersistentPeerData]
-                    )
+                    tryPeer(peer = p.peer, isPersistent = p.isPersistent)
                   } else {
                     // do nothing, we are already connected
                     Future.unit
@@ -462,7 +453,13 @@ case class PeerFinder(
   }
 }
 
-case class PeerOrdering(peerData: PeerData, priority: Int, id: Int)
+/** A peer we may try to connect to later. Deliberately holds no connection
+  * state: a [[PeerConnection]] is only built when the peer is tried, so the
+  * thousands of addresses learned from addr gossip cost nothing until then.
+  */
+case class PeerCandidate(peer: Peer, isPersistent: Boolean)
+
+case class PeerOrdering(candidate: PeerCandidate, priority: Int, id: Int)
 
 case class PeerStack() {
 
@@ -479,34 +476,37 @@ case class PeerStack() {
   private val set: mutable.SortedSet[PeerOrdering] =
     mutable.SortedSet[PeerOrdering]().empty
 
-  def push(peer: PeerData, priority: Int = 0): Unit = {
-    if (set.toVector.map(_.peerData.peer).contains(peer.peer)) {
+  def push(candidate: PeerCandidate, priority: Int): Unit = {
+    if (set.exists(_.candidate.peer == candidate.peer)) {
       // noop, we already have this peer in our stack
       ()
     } else if (set.size == maxSize) {
       if (set.head.priority < priority) {
         set.remove(set.head)
-        set.add(PeerOrdering(peer, priority, id))
-        id += 1
+        add(candidate, priority)
       }
     } else {
-      set.add(PeerOrdering(peer, priority, id))
-      id += 1
+      add(candidate, priority)
     }
     ()
   }
 
-  def pop(): PeerData = {
-    val res = set.last.peerData
-    set.remove(set.last)
-    res
+  def pop(): PeerCandidate = {
+    val last = set.last
+    set.remove(last)
+    last.candidate
   }
 
   def size: Int = set.size
 
   def clear(): Unit = set.clear()
 
-  def pushAll(peerDatas: Vector[PeerData], priority: Int = 0): Unit = {
-    peerDatas.foreach(push(_, priority))
+  def pushAll(candidates: Vector[PeerCandidate], priority: Int): Unit = {
+    candidates.foreach(push(_, priority))
+  }
+
+  private def add(candidate: PeerCandidate, priority: Int): Unit = {
+    set.add(PeerOrdering(candidate, priority, id))
+    id += 1
   }
 }

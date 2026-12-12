@@ -77,7 +77,8 @@ case class PeerConnection(
 
   private val chainApi = ChainHandler.fromDatabase()
 
-  private val versionMsgF: Future[NetworkMessage] = {
+  // lazy: only query the chain for our version message once we connect
+  private lazy val versionMsgF: Future[NetworkMessage] = {
     chainApi.getBestHashBlockHeight().map { height =>
       val localhost = java.net.InetAddress.getLocalHost
       val versionMsg =
