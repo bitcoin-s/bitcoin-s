@@ -86,13 +86,13 @@ use that to generate further private and public keys:</p>
 <span class="hljs-comment">// how long our phrase ends up being</span>
 <span class="hljs-comment">// 256 bits of entropy results in 24 words</span>
 <span class="hljs-keyword">val</span> entropy: <span class="hljs-type">BitVector</span> = <span class="hljs-type">MnemonicCode</span>.getEntropy256Bits
-<span class="hljs-comment">// entropy: BitVector = BitVector(256 bits, 0xc7538041ed17cc3034e0b9e6071d13318537fd651e767ed29e477543bd0a8dab)</span>
+<span class="hljs-comment">// entropy: BitVector = BitVector(256 bits, 0xce4d225db4a96ff9be2fc8e665ea224edade409a60b59250667f3795d4a05e67)</span>
 
 <span class="hljs-keyword">val</span> mnemonicCode = <span class="hljs-type">MnemonicCode</span>.fromEntropy(entropy)
 <span class="hljs-comment">// mnemonicCode: MnemonicCode = Masked(MnemonicCodeImpl)</span>
 
 mnemonicCode.words <span class="hljs-comment">// the phrase the user should write down</span>
-<span class="hljs-comment">// res0: Vector[String] = Vector(shrug, orchard, away, surface, lamp, blossom, squeeze, blame, toward, decline, dynamic, glide, fat, wrong, nerve, solution, learn, neutral, mushroom, tunnel, design, luxury, cute, gravity)</span>
+<span class="hljs-comment">// res0: Vector[String] = Vector(soft, harbor, number, harsh, notice, wolf, weather, weekend, toy, consider, mass, oval, pupil, cake, hat, birth, myself, lobster, panther, hundred, front, expand, kangaroo, what)</span>
 
 <span class="hljs-comment">// the password argument is an optional, extra security</span>
 <span class="hljs-comment">// measure. all MnemonicCode instances will give you a</span>
@@ -108,7 +108,7 @@ mnemonicCode.words <span class="hljs-comment">// the phrase the user should writ
                                         bip39Seed)
 <span class="hljs-comment">// xpriv: ExtPrivateKey = Masked(ExtPrivateKeyImpl)</span>
 <span class="hljs-keyword">val</span> xpub = xpriv.extPublicKey
-<span class="hljs-comment">// xpub: ExtPublicKey = zpub6jftahH18ngZycWR5npQCVZBt2oEou4rT3AvKMGQd7SRhzLJo9vwDjEm3gP4Nekh9mGASm5HB6wsSE9SNxfjFnCiSrv8SoQ3GkVv5kJts3T</span>
+<span class="hljs-comment">// xpub: ExtPublicKey = zpub6jftahH18ngZxGvUotwzmD2t6Gn9YjVEaVCYKbuFyBF8UgNRsMcG314w3BKEXvDqi6sdoMYThXYfa1TxRM1A15sqS3tHY3AvMBgfmf4oHvf</span>
 
 <span class="hljs-comment">// you can now use the generated xpriv to derive further</span>
 <span class="hljs-comment">// private or public keys</span>
@@ -158,7 +158,7 @@ spend or steal any of your money.</p>
     <span class="hljs-comment">// can generate addresses with it!</span>
     accountXpriv.extPublicKey
 }
-<span class="hljs-comment">// accountXpub: ExtPublicKey = zpub6r4DErkrpkQXi11U9wMiUjD7P2zKoVy5kL6m1uhntWn23EEVcN57HntuboJ6iQAcxhixittQ4u8pQTjvHSPJCevvcfaXc5VUf6SSGW64c8o</span>
+<span class="hljs-comment">// accountXpub: ExtPublicKey = zpub6rXDTXJkN1yyS9K7Lwudvkoq7ANUjqdtcvwDMpcRQPecmpsS6aMwAHWEVt5mWo5kuoXhi9uewmsXkBq3N3pZ8vPYAo4jSHcTxKAoprTdWkM</span>
 
                               <span class="hljs-comment">// address no. 0 ---------------┐</span>
                               <span class="hljs-comment">// external address ----------┐ |</span>
@@ -181,12 +181,12 @@ spend or steal any of your money.</p>
     <span class="hljs-keyword">val</span> scriptPubKey = <span class="hljs-type">P2WPKHWitnessSPKV0</span>(pubkey)
     <span class="hljs-type">Bech32Address</span>(scriptPubKey, <span class="hljs-type">TestNet3</span>)
 }
-<span class="hljs-comment">// firstAccountAddress: Bech32Address = tb1q68n6checuh8vhwz8p9kg0jpg7a6s5huzr9sjcl</span>
+<span class="hljs-comment">// firstAccountAddress: Bech32Address = tb1q42kzl0gr8kswz7v047ugkch4xnwp7gq2th0cah</span>
 
 <span class="hljs-comment">// tada! We just generated an address you can send money to,</span>
 <span class="hljs-comment">// without having access to the private key!</span>
 firstAccountAddress.value
-<span class="hljs-comment">// res2: String = tb1q68n6checuh8vhwz8p9kg0jpg7a6s5huzr9sjcl</span>
+<span class="hljs-comment">// res2: String = tb1q42kzl0gr8kswz7v047ugkch4xnwp7gq2th0cah</span>
 
 <span class="hljs-comment">// you can now continue deriving addresses from the same public</span>
 <span class="hljs-comment">// key, by imitating what we did above. To get the next</span>
