@@ -217,8 +217,19 @@ case class NodeCallbackStreamManager(
     * this is because the previous stream will keep running and a new stream
     * will be created
     */
+  /** Combines the callbacks this manager wraps with `other` and wraps the
+    * result in a single new manager. `other`'s handlers are read through its
+    * handler accessors, which a manager delegates to the callbacks it wraps, so
+    * adding two managers doesn't nest them.
+    *
+    * Previously this was `NodeCallbackStreamManager(other.+(this))`, which
+    * recursed forever when `other` was also a manager: each side's `+` called
+    * the other's.
+    *
+    * This manager's streams keep running, call [[stop()]] on it once it's
+    * replaced.
+    */
   override def +(other: NodeCallbacks): NodeCallbacks = {
-    val newCallbacks = other.+(this)
-    NodeCallbackStreamManager(newCallbacks)
+    copy(callbacks = callbacks.+(other))
   }
 }
