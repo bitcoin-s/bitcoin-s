@@ -2,6 +2,7 @@ package org.bitcoins.server
 
 import org.apache.pekko.stream.StreamDetachedException
 import org.bitcoins.asyncutil.AsyncUtil
+import org.bitcoins.node.callback.NodeCallbackStreamManager
 import org.bitcoins.server.util.CallbackUtil
 import org.bitcoins.testkit.wallet.BitcoinSWalletTest
 import org.bitcoins.testkit.wallet.FundWalletUtil.FundedDLCWallet
@@ -105,5 +106,19 @@ class CallBackUtilTest extends BitcoinSWalletTest {
 
   override def afterAll(): Unit = {
     super[BitcoinSWalletTest].afterAll()
+  }
+
+  it must "wrap the neutrino node callbacks in a single stream manager" in {
+    fundedWallet =>
+      CallbackUtil
+        .createNeutrinoNodeCallbacksForWallet(fundedWallet.wallet)
+        .flatMap { callbacks =>
+          val nested = callbacks match {
+            case m: NodeCallbackStreamManager =>
+              m.callbacks.isInstanceOf[NodeCallbackStreamManager]
+            case _ => fail(s"Expected a NodeCallbackStreamManager: $callbacks")
+          }
+          callbacks.stop().map(_ => assert(!nested))
+        }
   }
 }

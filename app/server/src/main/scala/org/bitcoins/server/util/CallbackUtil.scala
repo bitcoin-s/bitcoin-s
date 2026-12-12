@@ -6,7 +6,6 @@ import org.bitcoins.core.api.callback.{OnBlockReceived, OnTxReceived}
 import org.bitcoins.core.api.dlc.wallet.DLCNeutrinoHDWalletApi
 import org.bitcoins.core.api.wallet.{NeutrinoWalletApi, WalletApi}
 import org.bitcoins.node.*
-import org.bitcoins.node.callback.NodeCallbackStreamManager
 import org.bitcoins.rpc.callback.{
   BitcoindCallbackStreamManager,
   BitcoindCallbacks
@@ -18,7 +17,7 @@ object CallbackUtil extends BitcoinSLogger {
 
   def createNeutrinoNodeCallbacksForWallet(
       wallet: WalletApi & NeutrinoWalletApi
-  )(implicit system: ActorSystem): Future[NodeCallbackStreamManager] = {
+  )(implicit system: ActorSystem): Future[NodeCallbacks] = {
     import system.dispatcher
 
     lazy val onTx: OnTxReceived = { tx =>
@@ -57,8 +56,9 @@ object CallbackUtil extends BitcoinSLogger {
       onBlockHeadersReceived = Vector(onHeaders)
     )
 
-    val streamManager = NodeCallbackStreamManager(callbacks)
-    Future.successful(streamManager)
+    // NodeCallbacks.apply already wraps the callbacks in a
+    // NodeCallbackStreamManager, don't wrap them in a second one
+    Future.successful(callbacks)
   }
 
   def createBitcoindNodeCallbacksForWallet(
