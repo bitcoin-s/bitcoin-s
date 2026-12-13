@@ -16,7 +16,7 @@ object Deps {
 
     val logkitV = "20020529"
     val avalonLoggingV = "20020627"
-    val xzV = "1.12"
+    val xzV = "1.13"
 
     val scalacheck = "1.20.0"
     val scalaTest = "3.2.20" // https://www.scalatest.org/
