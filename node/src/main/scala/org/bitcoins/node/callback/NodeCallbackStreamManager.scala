@@ -179,22 +179,19 @@ case class NodeCallbackStreamManager(
   override def executeOnTxReceivedCallbacks(
       tx: Transaction
   )(implicit ec: ExecutionContext): Future[Unit] = {
-    SourceQueueUtil.offer(txQueue, tx, "txQueue", maxBufferSize)
+    SourceQueueUtil.offer(txQueue, tx, "txQueue")
   }
 
   override def executeOnBlockReceivedCallbacks(
       block: Block
   )(implicit ec: ExecutionContext): Future[Unit] = {
-    SourceQueueUtil.offer(blockQueue, block, "blockQueue", maxBufferSize)
+    SourceQueueUtil.offer(blockQueue, block, "blockQueue")
   }
 
   override def executeOnCompactFiltersReceivedCallbacks(
       blockFilters: Vector[(DoubleSha256DigestBE, GolombFilter)]
   )(implicit ec: ExecutionContext): Future[Unit] = {
-    SourceQueueUtil.offer(filterQueue,
-                          blockFilters,
-                          "filterQueue",
-                          maxBufferSize)
+    SourceQueueUtil.offer(filterQueue, blockFilters, "filterQueue")
   }
 
   override def executeOnMerkleBlockReceivedCallbacks(
@@ -203,14 +200,13 @@ case class NodeCallbackStreamManager(
   )(implicit ec: ExecutionContext): Future[Unit] = {
     SourceQueueUtil.offer(merkleBlockQueue,
                           (merkleBlock, txs),
-                          "merkleBlockQueue",
-                          maxBufferSize)
+                          "merkleBlockQueue")
   }
 
   override def executeOnBlockHeadersReceivedCallbacks(
       headers: Vector[BlockHeader]
   )(implicit ec: ExecutionContext): Future[Unit] = {
-    SourceQueueUtil.offer(headerQueue, headers, "headerQueue", maxBufferSize)
+    SourceQueueUtil.offer(headerQueue, headers, "headerQueue")
   }
 
   /** Consider calling [[stop()]] before creating a new instance of callbacks
