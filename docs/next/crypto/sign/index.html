@@ -96,13 +96,13 @@
 <span class="hljs-comment">// extPrivKey: ExtPrivateKey = Masked(ExtPrivateKeyImpl)</span>
 
 extPrivKey.sign(<span class="hljs-type">DoubleSha256Digest</span>.empty.bytes)
-<span class="hljs-comment">// res0: ECDigitalSignature = ECDigitalSignature(3045022100abbf61710dc7b09d774b294952144a7fecd99e57784d2589468b5cd8706b53fe022034277587b3abb327dfbb9402410c1f744b8b58389dc19be59bc9b92bd3599036)</span>
+<span class="hljs-comment">// res0: ECDigitalSignature = ECDigitalSignature(30450221008c72742eb03d4bc9cfcf8eb797d27e2784494afc27dbb6896bd9a7675186cb1b022043d7962b688a910ec028776a9ef0b87e96d5468edf90ee0065cd713b66df6ada)</span>
 
 <span class="hljs-keyword">val</span> path = <span class="hljs-type">BIP32Path</span>(<span class="hljs-type">Vector</span>(<span class="hljs-type">BIP32Node</span>(<span class="hljs-number">0</span>,<span class="hljs-type">HardenedType</span>.defaultOpt)))
 <span class="hljs-comment">// path: BIP32Path = m/0'</span>
 
 extPrivKey.sign(<span class="hljs-type">DoubleSha256Digest</span>.empty.bytes,path)
-<span class="hljs-comment">// res1: ECDigitalSignature = ECDigitalSignature(3044022041e8faa4447bcdb6b7f3d219a6460b9f772f4bb1b7e01c764ddc7a215de7dd3a02204d0934a742934245754e5d2340dc6c0db5091423e72dc213fb24b3e08285623e)</span>
+<span class="hljs-comment">// res1: ECDigitalSignature = ECDigitalSignature(30440220579801edeadf3f90653b0ebe697c38a99953ea437cd94b81fdb17e03d4d76c03022026c82719a582c844a537301df48d8467e3a887fe78f3c140bf09eb837250e3a7)</span>
 </code></pre>
 <p>With <code>ExtSign</code>, you can use <code>ExtPrivateKey</code> to sign transactions inside of <code>TxBuilder</code> since <code>UTXOSpendingInfo</code> takes in <code>Sign</code> as a parameter.</p>
 <p>You can also provide a <code>path</code> to use to derive a child <code>ExtPrivateKey</code>, and then sign with that child private key</p>
