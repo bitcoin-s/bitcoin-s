@@ -3,6 +3,7 @@ package org.bitcoins.wallet
 import org.bitcoins.asyncutil.AsyncUtil
 import org.bitcoins.core.currency._
 import org.bitcoins.core.protocol.BitcoinAddress
+import org.bitcoins.core.wallet.utxo.TxoState
 import org.bitcoins.server.BitcoindRpcBackendUtil
 import org.bitcoins.testkit.async.TestAsyncUtil
 import org.bitcoins.testkit.wallet._
@@ -35,8 +36,21 @@ class BitcoindZMQBackendTest extends WalletAppConfigWithBitcoindNewestFixtures {
 
     def attemptZMQBlock(numBlocks: Int, wallet: Wallet): Future[Unit] = {
       for {
-        _ <- bitcoind.generateToAddress(numBlocks, bech32Address)
-        // Wait for it to process
+        // Mine the block that confirms the tx on its own and wait until the
+        // wallet has processed it. The tx then has one confirmation, so its
+        // utxo is pending until the wallet processes enough later blocks.
+        _ <- bitcoind.generateToAddress(1, bech32Address)
+        _ <- TestAsyncUtil.awaitConditionF(
+          () =>
+            wallet.utxoHandling
+              .getUtxos(TxoState.PendingConfirmationsReceived)
+              .map(_.nonEmpty),
+          interval = 1.second,
+          maxTries = 120
+        )
+        // None of these blocks contain a wallet tx, processing them must
+        // still confirm the utxo
+        _ <- bitcoind.generateToAddress(numBlocks - 1, bech32Address)
         _ <- TestAsyncUtil.awaitConditionF(
           () => wallet.getConfirmedBalance().map(_ > Satoshis.zero),
           interval = 1.second,
