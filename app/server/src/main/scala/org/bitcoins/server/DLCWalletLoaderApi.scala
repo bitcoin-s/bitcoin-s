@@ -72,7 +72,13 @@ sealed trait DLCWalletLoaderApi
       wallet: DLCNeutrinoHDWalletApi,
       walletConf: WalletAppConfig,
       dlcConf: DLCAppConfig): Future[Unit] = serialized {
-    sessionRef.set(Some(WalletSession(wallet, walletConf, dlcConf, None)))
+    sessionRef.set(
+      Some(
+        WalletSession(wallet = wallet,
+                      walletConf = walletConf,
+                      dlcConf = dlcConf,
+                      nodeCallbacksOpt = None,
+                      rescanOpt = None)))
     walletHolder.replaceWallet(wallet).map(_ => ())
   }
 
@@ -186,37 +192,18 @@ sealed trait DLCWalletLoaderApi
   }
 
   /** Creates the node callbacks that feed blocks, filters and transactions into
-    * the wallet, and installs them on the node's config. They are bound to
-    * [[walletHolder]] rather than to a specific wallet, so they are created
-    * once and keep working across wallet loads.
+    * `wallet`, and installs them on the node's config in place of the previous
+    * wallet's. They are bound to `wallet` itself, not [[walletHolder]], so the
+    * session that owns them can drain them into its own wallet before closing
+    * it.
     */
-  protected def installNodeCallbacks(): Future[NodeApiCallbacks[?]]
-
-  /** Completed with the installed node callbacks on the first load */
-  private val nodeCallbacksP: Promise[NodeApiCallbacks[?]] = Promise()
-
-  /** Only called from inside [[serialized]], so the check-then-complete can't
-    * race
-    */
-  private def ensureNodeCallbacksInstalled(): Future[Unit] = {
-    if (!nodeCallbacksP.isCompleted) {
-      nodeCallbacksP.completeWith(installNodeCallbacks())
-    }
-    nodeCallbacksP.future.map(_ => ())
-  }
-
-  private def stopNodeCallbacks(): Future[Unit] = {
-    nodeCallbacksP.future.value match {
-      case Some(Success(callbacks)) => callbacks.stop()
-      case Some(Failure(_)) | None  => Future.unit
-    }
-  }
+  protected def installNodeCallbacks(
+      wallet: DLCNeutrinoHDWalletApi): Future[NodeApiCallbacks[?]]
 
   override def stop(): Future[Unit] = serialized {
     val sessionOpt = sessionRef.getAndSet(None)
     for {
       _ <- sessionOpt.map(_.stopRescan()).getOrElse(Future.unit)
-      _ <- stopNodeCallbacks()
       _ <- sessionOpt.map(_.close()).getOrElse(Future.unit)
     } yield {
       logger.info(s"DLCWalletLoaderApi stopped")
@@ -234,7 +221,7 @@ sealed trait DLCWalletLoaderApi
       val prevOpt = sessionRef.get()
       for {
         _ <- prevOpt.map(_.stopRescan()).getOrElse(Future.unit)
-        session <- WalletSession.open(
+        opened <- WalletSession.open(
           baseWalletConf = conf.walletConf,
           baseDlcConf = conf.dlcConf,
           walletName =
@@ -244,12 +231,17 @@ sealed trait DLCWalletLoaderApi
           chainQueryApi = chainQueryApi,
           nodeApi = nodeApi
         )
-        // swap in the new wallet before closing the old configs, so requests
-        // and node callbacks never reach a wallet whose database has already
-        // been closed
+        // from here on the node feeds the new wallet, the previous wallet's
+        // callbacks only drain what they had already queued
+        nodeCallbacks <- installNodeCallbacks(opened.wallet).recoverWith {
+          case err =>
+            opened.close().transformWith(_ => Future.failed(err))
+        }
+        session = opened.copy(nodeCallbacksOpt = Some(nodeCallbacks))
+        // swap in the new wallet before closing the old session, so requests
+        // never reach a wallet whose database has already been closed
         _ = sessionRef.set(Some(session))
         _ <- walletHolder.replaceWallet(session.wallet)
-        _ <- ensureNodeCallbacksInstalled()
         _ <- prevOpt match {
           case Some(prev) => prev.close()
           case None       => releaseStartupConfigs()
@@ -304,12 +296,12 @@ case class DLCWalletNeutrinoBackendLoader(
     )
   }
 
-  override protected def installNodeCallbacks(): Future[NodeApiCallbacks[?]] = {
+  override protected def installNodeCallbacks(
+      wallet: DLCNeutrinoHDWalletApi): Future[NodeApiCallbacks[?]] = {
     import system.dispatcher
-    CallbackUtil.createNeutrinoNodeCallbacksForWallet(walletHolder).map {
-      callbacks =>
-        conf.nodeConf.replaceCallbacks(callbacks)
-        callbacks
+    CallbackUtil.createNeutrinoNodeCallbacksForWallet(wallet).map { callbacks =>
+      conf.nodeConf.replaceCallbacks(callbacks)
+      callbacks
     }
   }
 }
@@ -338,12 +330,12 @@ case class DLCWalletBitcoindBackendLoader(
     )
   }
 
-  override protected def installNodeCallbacks(): Future[NodeApiCallbacks[?]] = {
+  override protected def installNodeCallbacks(
+      wallet: DLCNeutrinoHDWalletApi): Future[NodeApiCallbacks[?]] = {
     import system.dispatcher
-    CallbackUtil.createBitcoindNodeCallbacksForWallet(walletHolder).map {
-      callbacks =>
-        bitcoind.bitcoindRpcAppConfig.replaceCallbacks(callbacks)
-        callbacks
+    CallbackUtil.createBitcoindNodeCallbacksForWallet(wallet).map { callbacks =>
+      bitcoind.bitcoindRpcAppConfig.replaceCallbacks(callbacks)
+      callbacks
     }
   }
 }

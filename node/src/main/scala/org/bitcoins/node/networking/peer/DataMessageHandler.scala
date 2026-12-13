@@ -329,16 +329,17 @@ case class DataMessageHandler(
                     payload = headersMessage,
                     peerData = peerData
                   )
-                  _ <- appConfig.callBacks
-                    .executeOnBlockReceivedCallbacks(block)
+                  _ <- appConfig
+                    .executeOnCallbacks(
+                      _.executeOnBlockReceivedCallbacks(block))
                     .map(_ => this)
                 } yield newDmh
               } else {
                 logger.info(
                   s"Received block=${block.blockHeader.hash.flip.hex} from peer=${peer} state=$state"
                 )
-                appConfig.callBacks
-                  .executeOnBlockReceivedCallbacks(block)
+                appConfig
+                  .executeOnCallbacks(_.executeOnBlockReceivedCallbacks(block))
                   .map(_ => this)
               }
             }
@@ -349,8 +350,8 @@ case class DataMessageHandler(
           logger.trace(
             s"Received txmsg=${tx.txIdBE} from peer=${peer}, processing given callbacks"
           )
-          appConfig.callBacks
-            .executeOnTxReceivedCallbacks(tx)
+          appConfig
+            .executeOnCallbacks(_.executeOnTxReceivedCallbacks(tx))
             .map(_ => this)
         case MerkleBlockMessage(_) =>
           logger.warn(s"Merkleblock is not supported")
@@ -874,7 +875,8 @@ case class DataMessageHandler(
         if (count == 0) {
           Future.unit // don't execute callbacks if we receive 0 headers from peer
         } else {
-          appConfig.callBacks.executeOnBlockHeadersReceivedCallbacks(headers)
+          appConfig.executeOnCallbacks(
+            _.executeOnBlockHeadersReceivedCallbacks(headers))
         }
 
       }
@@ -957,8 +959,8 @@ case class DataMessageHandler(
             newChainApi <- chainApi.processFilters(sortedFilterMessages)
             sortedGolombFilters = sortedBlockFilters.map(x => (x._1.flip, x._3))
             _ <-
-              appConfig.callBacks
-                .executeOnCompactFiltersReceivedCallbacks(sortedGolombFilters)
+              appConfig.executeOnCallbacks(
+                _.executeOnCompactFiltersReceivedCallbacks(sortedGolombFilters))
           } yield (Set.empty, newChainApi)
         } else Future.successful((filterBatch, chainApi))
       }

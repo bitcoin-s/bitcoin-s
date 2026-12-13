@@ -33,7 +33,6 @@ import org.bitcoins.feeprovider.*
 import org.bitcoins.node.Node
 import org.bitcoins.node.config.NodeAppConfig
 import org.bitcoins.commons.rpc.BitcoindException.InWarmUp
-import org.bitcoins.rpc.callback.BitcoindCallbacks
 import org.bitcoins.rpc.client.common.BitcoindRpcClient
 import org.bitcoins.rpc.config.{BitcoindRpcAppConfig, ZmqConfig}
 import org.bitcoins.server.bitcoind.BitcoindSyncState
@@ -468,7 +467,6 @@ class BitcoinSServerMain(override val serverArgParser: ServerArgParser)(implicit
         bitcoindSyncState <- syncWalletWithBitcoindAndStartPolling(
           bitcoind,
           wallet,
-          bitcoind.bitcoindRpcAppConfig.callBacks,
           Some(chainCallbacks)
         )
         _ = {
@@ -609,7 +607,6 @@ class BitcoinSServerMain(override val serverArgParser: ServerArgParser)(implicit
   private def syncWalletWithBitcoindAndStartPolling(
       bitcoind: BitcoindRpcClient,
       wallet: NeutrinoHDWalletApi,
-      bitcoindCallbacks: BitcoindCallbacks,
       chainCallbacksOpt: Option[ChainCallbacks]
   ): Future[BitcoindSyncState] = {
     val f = for {
@@ -625,12 +622,17 @@ class BitcoinSServerMain(override val serverArgParser: ServerArgParser)(implicit
       pollingCancellable <- syncF.flatMap { _ =>
         if (bitcoindRpcConf.zmqConfig == ZmqConfig.empty) {
           val blockingPollingCancellable = BitcoindRpcBackendUtil
-            .startBitcoindBlockPolling(wallet, bitcoind, chainCallbacksOpt)(
-              bitcoindCallbacks.executeOnBlockReceivedCallbacks(_))
+            .startBitcoindBlockPolling(wallet, bitcoind, chainCallbacksOpt) {
+              block =>
+                // read the callbacks on every block, the wallet loader
+                // replaces them on every wallet load
+                bitcoind.bitcoindRpcAppConfig.executeOnCallbacks(
+                  _.executeOnBlockReceivedCallbacks(block))
+            }
           val mempoolCancellable = BitcoindRpcBackendUtil
             .startBitcoindMempoolPolling(wallet, bitcoind) { tx =>
-              bitcoindCallbacks
-                .executeOnTxReceivedCallbacks(tx)
+              bitcoind.bitcoindRpcAppConfig.executeOnCallbacks(
+                _.executeOnTxReceivedCallbacks(tx))
             }
           val combinedCancellable =
             BitcoindPollingCancellable(
