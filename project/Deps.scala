@@ -26,7 +26,7 @@ object Deps {
     val slf4j = "2.0.20"
     val spray = "1.3.6"
     val zeromq = "0.5.4"
-    val scalapb = "1.0.0-alpha.8"
+    val scalapb = "1.0.0"
     val akkav = "2.0.1"
     val playv = "3.0.6" // https://github.com/playframework/play-json/releases
     val akkaStreamv = "2.0.0"
