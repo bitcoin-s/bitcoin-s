@@ -19,6 +19,7 @@ import org.apache.pekko.http.scaladsl.model.headers.{
 import org.bitcoins.commons.util.BitcoinSLogger
 import org.bitcoins.core.api.chain.ChainApi
 import org.bitcoins.core.api.dlc.wallet.DLCNeutrinoHDWalletApi
+import org.bitcoins.core.api.wallet.WalletLoaderApi
 import org.bitcoins.core.api.dlc.node.DLCNodeApi
 import org.bitcoins.core.api.node.NodeApi
 import org.bitcoins.core.config.BitcoinNetwork
@@ -75,7 +76,7 @@ class ServerGrpc(
     nodeApiF: Future[NodeApi],
     dlcNodeF: Future[DLCNodeApi],
     walletApiF: Future[DLCNeutrinoHDWalletApi],
-    walletLifecycleApiF: Future[WalletGrpcLifecycleApi]
+    walletLoaderApiF: Future[WalletLoaderApi]
 )(implicit system: ActorSystem)
     extends StartStopAsync[Unit]
     with BitcoinSLogger {
@@ -108,8 +109,8 @@ class ServerGrpc(
   private val dlcImplF = dlcNodeF.map(n => new DLCGrpcRoutes(n))
   private val walletImplF = for {
     w <- walletApiF
-    lifecycle <- walletLifecycleApiF
-  } yield new WalletGrpcRoutes(w, lifecycle)
+    walletLoader <- walletLoaderApiF
+  } yield new WalletGrpcRoutes(w, walletLoader)
 
   private val handlerF: Future[HttpRequest => Future[HttpResponse]] = {
     for {

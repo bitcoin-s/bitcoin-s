@@ -2,6 +2,7 @@ package org.bitcoins.server.grpc
 
 import io.grpc.Status
 import org.bitcoins.core.api.dlc.wallet.DLCNeutrinoHDWalletApi
+import org.bitcoins.core.api.wallet.WalletLoaderApi
 import org.bitcoins.core.api.wallet.CoinSelectionAlgo
 import org.bitcoins.core.api.wallet.db.SpendingInfoDb
 import org.bitcoins.core.currency.{Bitcoins, CurrencyUnit, Satoshis}
@@ -38,7 +39,7 @@ import scala.concurrent.{ExecutionContext, Future}
   */
 class WalletGrpcRoutes(
     wallet: DLCNeutrinoHDWalletApi,
-    lifecycle: WalletGrpcLifecycleApi)(implicit ec: ExecutionContext)
+    walletLoader: WalletLoaderApi)(implicit ec: ExecutionContext)
     extends WalletRoutes {
 
   private def formatCurrencyUnit(
@@ -466,8 +467,6 @@ class WalletGrpcRoutes(
 
   // ── Key-manager / wallet-lifecycle operations ──────────────────────────────
 
-  private def kmConf: KeyManagerAppConfig = lifecycle.kmConf
-
   private def invalidArgument(msg: String): Throwable =
     Status.INVALID_ARGUMENT.withDescription(msg).asRuntimeException()
 
@@ -507,7 +506,8 @@ class WalletGrpcRoutes(
     val prefix = walletName
       .map(_ + "-")
       .getOrElse(KeyManagerAppConfig.DEFAULT_WALLET_NAME)
-    kmConf.seedFolder.resolve(prefix + WalletStorage.ENCRYPTED_SEED_FILE_NAME)
+    walletLoader.seedFolder.resolve(
+      prefix + WalletStorage.ENCRYPTED_SEED_FILE_NAME)
   }
 
   private def genesisTime: Instant =
@@ -516,7 +516,7 @@ class WalletGrpcRoutes(
   override def keyManagerPassphraseChange(in: KeyManagerPassphraseChangeRequest)
       : Future[KeyManagerPassphraseChangeResponse] = attempt {
     WalletStorage.changeAesPassword(
-      kmConf.seedPath,
+      walletLoader.seedPath,
       Some(AesPassword.fromString(in.oldPassword)),
       Some(AesPassword.fromString(in.newPassword)))
     KeyManagerPassphraseChangeResponse()
@@ -524,7 +524,7 @@ class WalletGrpcRoutes(
 
   override def keyManagerPassphraseSet(in: KeyManagerPassphraseSetRequest)
       : Future[KeyManagerPassphraseSetResponse] = attempt {
-    WalletStorage.changeAesPassword(kmConf.seedPath,
+    WalletStorage.changeAesPassword(walletLoader.seedPath,
                                     None,
                                     Some(AesPassword.fromString(in.password)))
     KeyManagerPassphraseSetResponse()
@@ -597,7 +597,7 @@ class WalletGrpcRoutes(
 
   override def listWallets(
       in: ListWalletsRequest): Future[ListWalletsResponse] = attempt {
-    val names = Option(kmConf.seedFolder.toFile.list()).toVector
+    val names = Option(walletLoader.seedFolder.toFile.list()).toVector
       .flatMap(_.toVector)
       .flatMap { fn =>
         fn.split(WalletStorage.ENCRYPTED_SEED_FILE_NAME).headOption.flatMap {
@@ -614,7 +614,7 @@ class WalletGrpcRoutes(
       case Failure(e) =>
         Future.failed(invalidArgument(String.valueOf(e.getMessage)))
       case Success((nameOpt, passOpt)) =>
-        lifecycle.loadWallet(nameOpt, passOpt).map { _ =>
+        walletLoader.loadWallet(nameOpt, passOpt).map { _ =>
           LoadWalletResponse(walletName =
             nameOpt.getOrElse(KeyManagerAppConfig.DEFAULT_WALLET_NAME))
         }

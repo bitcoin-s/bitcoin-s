@@ -11,7 +11,6 @@ import org.bitcoins.server.{
   DLCWalletLoaderApi,
   DLCWalletNeutrinoBackendLoader,
   LastLoadedWalletStore,
-  LoaderWalletGrpcLifecycleApi,
   WalletSessionCallbacks
 }
 import org.bitcoins.server.grpc.{
@@ -156,8 +155,7 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
         nodeApiF = neutrinoNodeF.map(_.node),
         dlcNodeF = dlcNodeStartedF.map(_ => dlcNode),
         walletApiF = Future.successful(walletApi),
-        walletLifecycleApiF =
-          Future.successful(new LoaderWalletGrpcLifecycleApi(walletLoader))
+        walletLoaderApiF = Future.successful(walletLoader)
       )
       bitcoind <- cachedBitcoindWithFundsF
       _ <- NodeTestUtil.awaitAllSync(neutrinoNode.node, bitcoind)

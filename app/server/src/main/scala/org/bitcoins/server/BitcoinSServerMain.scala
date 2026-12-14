@@ -572,8 +572,7 @@ class BitcoinSServerMain(override val serverArgParser: ServerArgParser)(implicit
       nodeApiF = nodeApiF,
       dlcNodeF = dlcNodeF,
       walletApiF = walletLoaderF.map(_.walletHolder),
-      walletLifecycleApiF =
-        walletLoaderF.map(new LoaderWalletGrpcLifecycleApi(_))
+      walletLoaderApiF = walletLoaderF
     )
 
     val rpcport = serverCmdLineArgs.rpcPortOpt.getOrElse(conf.rpcPort)
