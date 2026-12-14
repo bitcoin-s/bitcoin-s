@@ -1,5 +1,6 @@
 package org.bitcoins.server
 
+import org.apache.pekko.NotUsed
 import org.apache.pekko.http.scaladsl.Http
 import org.apache.pekko.http.scaladsl.model.headers.{
   Authorization,
@@ -55,7 +56,8 @@ class WebsocketTests extends BitcoinSServerMainBitcoindFixture {
   val endSink: Sink[WsNotification[?], Future[Seq[WsNotification[?]]]] =
     Sink.seq[WsNotification[?]]
 
-  val sink: Sink[Message, Future[Seq[WsNotification[?]]]] = Flow[Message]
+  /** Parses the messages the server sends into notifications */
+  val parseFlow: Flow[Message, WsNotification[?], NotUsed] = Flow[Message]
     .map {
       case message: TextMessage.Strict =>
         // we should be able to parse the address message
@@ -81,7 +83,9 @@ class WebsocketTests extends BitcoinSServerMainBitcoindFixture {
       case msg =>
         fail(s"Unexpected msg type received in the sink, msg=$msg")
     }
-    .toMat(endSink)(Keep.right)
+
+  val sink: Sink[Message, Future[Seq[WsNotification[?]]]] =
+    parseFlow.toMat(endSink)(Keep.right)
 
   def buildReq(
       server: BitcoinSServerMain,
@@ -446,17 +450,29 @@ class WebsocketTests extends BitcoinSServerMainBitcoindFixture {
                            tlsCertOpt = None,
                            noTls = false)
 
+    // The wallet clears its rescan flag before it sends RescanComplete, so
+    // waiting for the flag and then closing the socket can close it before
+    // the notification arrives. Wait for the notification itself.
+    val rescanCompleteP = Promise[Unit]()
+    val recordingSink: Sink[Message, Future[Seq[WsNotification[?]]]] =
+      parseFlow
+        .map { notification =>
+          if (notification.isInstanceOf[RescanComplete]) {
+            rescanCompleteP.trySuccess(())
+          }
+          notification
+        }
+        .toMat(endSink)(Keep.right)
+    val flow: Flow[
+      Message,
+      Message,
+      (Future[Seq[WsNotification[?]]], Promise[Option[Message]])
+    ] = Flow.fromSinkAndSourceCoupledMat(recordingSink, Source.maybe[Message])(
+      Keep.both)
+
     val req = buildReq(server)
-    val tuple: (
-        Future[WebSocketUpgradeResponse],
-        (Future[Seq[WsNotification[?]]], Promise[Option[Message]])
-    ) = {
-      Http()
-        .singleWebSocketRequest(req, websocketFlow)
-    }
-    val connectionF = tuple._1
-    val notificationsF = tuple._2._1
-    val promise = tuple._2._2
+    val (connectionF, (notificationsF, promise)) =
+      Http().singleWebSocketRequest(req, flow)
     val cmd = Rescan(
       batchSize = None,
       startBlock = None,
@@ -467,12 +483,13 @@ class WebsocketTests extends BitcoinSServerMainBitcoindFixture {
     val rescanF = connectionF.map(_ => ConsoleCli.exec(cmd, cliConfig))
     for {
       _ <- rescanF
-      _ <- AsyncUtil.retryUntilSatisfied({
-        val walletInfoStr = ConsoleCli.exec(WalletInfo, cliConfig)
-        val i =
-          upickle.default.read(walletInfoStr.get)(using Picklers.walletInfo)
-        !i.rescan
-      })
+      _ <- AsyncUtil.retryUntilSatisfied(rescanCompleteP.isCompleted,
+                                         interval = 1.second,
+                                         maxTries = 60)
+      walletInfoStr = ConsoleCli.exec(WalletInfo, cliConfig)
+      walletInfo =
+        upickle.default.read(walletInfoStr.get)(using Picklers.walletInfo)
+      _ = assert(!walletInfo.rescan)
       _ = promise.success(None)
       notifications <- notificationsF
     } yield {
