@@ -286,8 +286,12 @@ object BitcoindRpcBackendUtil extends BitcoinSLogger {
             logger.info(
               s"Received block ${block.blockHeader.hashBE.hex}, processing"
             )
+            // processBlock only sets confirmations on utxos received in this
+            // block, update the ones we already have now that the chain grew
             wallet.transactionProcessing
               .processBlock(block)
+              .flatMap(_ => wallet.utxoHandling.updateUtxoPendingStates())
+              .map(_ => ())
               .recover { case err =>
                 logger.error("failed to process raw block zmq message", err)
               }
