@@ -7,6 +7,7 @@ import org.bitcoins.core.api.chain.ChainQueryApi
 import org.bitcoins.core.api.dlc.wallet.DLCNeutrinoHDWalletApi
 import org.bitcoins.core.api.feeprovider.FeeRateApi
 import org.bitcoins.core.api.node.NodeApi
+import org.bitcoins.core.api.wallet.WalletLoaderApi
 import org.bitcoins.core.util.StartStopAsync
 import org.bitcoins.core.wallet.rescan.RescanState
 import org.bitcoins.crypto.AesPassword
@@ -19,6 +20,7 @@ import org.bitcoins.wallet.WalletHolder
 import org.bitcoins.wallet.callback.WalletCallbacks
 import org.bitcoins.wallet.config.WalletAppConfig
 
+import java.nio.file.Path
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 import scala.concurrent.{ExecutionContext, Future, Promise}
 import scala.util.{Failure, Success}
@@ -28,7 +30,8 @@ import scala.util.{Failure, Success}
   * RPC command
   */
 sealed trait DLCWalletLoaderApi
-    extends BitcoinSLogger
+    extends WalletLoaderApi
+    with BitcoinSLogger
     with StartStopAsync[Unit] {
 
   override def start(): Future[Unit] = Future.unit
@@ -92,6 +95,16 @@ sealed trait DLCWalletLoaderApi
     * config if nothing has been loaded yet
     */
   def kmConf: KeyManagerAppConfig = walletConf.kmConf
+
+  override def seedFolder: Path = kmConf.seedFolder
+
+  override def seedPath: Path = kmConf.seedPath
+
+  override def loadWallet(
+      walletNameOpt: Option[String],
+      aesPasswordOpt: Option[AesPassword]): Future[Unit] =
+    load(walletNameOpt = walletNameOpt, aesPasswordOpt = aesPasswordOpt)
+      .map(_ => ())
 
   /** Tail of the chain of loads/stops, used to run them one at a time */
   private val lifecycleTail: AtomicReference[Future[Any]] =
