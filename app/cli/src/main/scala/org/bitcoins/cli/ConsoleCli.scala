@@ -37,7 +37,7 @@ import upickle.default as up
 
 import java.io.File
 import java.net.InetSocketAddress
-import java.nio.file.Path
+import java.nio.file.{Path, Paths}
 import java.time.Instant
 import java.util.Date
 import scala.collection.mutable
@@ -60,6 +60,14 @@ object ConsoleCli extends BitcoinSLogger {
       opt[String]("password")
         .action((password, conf) => conf.copy(rpcPassword = password))
         .text(s"The password to send our rpc request to on the server"),
+      opt[String]("tlscert")
+        .action((path, conf) => conf.copy(tlsCertOpt = Some(Paths.get(path))))
+        .text(
+          "bitcoin-s-cli-grpc only: the server's gRPC TLS certificate to trust, defaults to tls.cert in the default datadir"),
+      opt[Unit]("notls")
+        .action((_, conf) => conf.copy(noTls = true))
+        .text(
+          "bitcoin-s-cli-grpc only: connect without TLS, for a server with gRPC TLS disabled"),
       opt[Unit]("version")
         .action((_, conf) => conf.copy(command = GetVersion))
         .hidden(),
@@ -2065,7 +2073,12 @@ object ConsoleCli extends BitcoinSLogger {
               }))
         ),
       checkConfig {
-        case Config(org.bitcoins.commons.rpc.CliCommand.NoCommand, _, _, _) =>
+        case Config(org.bitcoins.commons.rpc.CliCommand.NoCommand,
+                    _,
+                    _,
+                    _,
+                    _,
+                    _) =>
           failure("You need to provide a command!")
         case _ => success
       }
@@ -2073,7 +2086,7 @@ object ConsoleCli extends BitcoinSLogger {
   }
 
   def exec(args: Vector[String]): Try[String] = {
-    val config = OParser.parse(parser, args, Config()) match {
+    val config = OParser.parse(parser, args, Config.empty) match {
       case None       => sys.exit(1)
       case Some(conf) => conf
     }
@@ -2203,7 +2216,9 @@ case class Config(
       org.bitcoins.commons.rpc.CliCommand.NoCommand,
     network: Option[NetworkParameters] = None,
     rpcPortOpt: Option[Int] = None,
-    rpcPassword: String = ""
+    rpcPassword: String = "",
+    tlsCertOpt: Option[Path],
+    noTls: Boolean
 ) {
 
   val rpcPort: Int = rpcPortOpt match {
@@ -2213,7 +2228,7 @@ case class Config(
 }
 
 object Config {
-  val empty: Config = Config()
+  val empty: Config = Config(tlsCertOpt = None, noTls = false)
 }
 
 object CliCommand {

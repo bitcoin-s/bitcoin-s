@@ -1,6 +1,7 @@
 package org.bitcoins.server.grpc
 
 import io.grpc.{Status, StatusRuntimeException}
+import org.apache.pekko.http.scaladsl.HttpsConnectionContext
 import org.bitcoins.core.util.EnvUtil
 import org.bitcoins.testkit.chain.MockChainApi
 import org.bitcoins.testkit.dlc.MockDLCNodeApi
@@ -9,7 +10,7 @@ import org.bitcoins.testkit.node.MockNodeApi
 import org.bitcoins.testkit.util.FileUtil
 import org.scalatest.FutureOutcome
 
-import java.nio.file.Files
+import java.nio.file.{Files, Path}
 import scala.concurrent.{ExecutionContext, Future}
 
 class CommonGrpcRoutesTest extends ServerGrpcFixture {
@@ -50,12 +51,14 @@ class CommonGrpcRoutesTest extends ServerGrpcFixture {
 
   it must "authenticate with the configured password" in { clientServer =>
     val password = "topsecret"
+    val tls = freshTls()
     val dlcNode = MockDLCNodeApi.fresh()
     val server = new ServerGrpc(
       datadir = FileUtil.tmpDir().toPath,
       rpchost = "localhost",
       port = 0,
       rpcPassword = password,
+      tlsOpt = Some(tls.context),
       chainApi = MockChainApi,
       network = network,
       startedTorConfigF = Future.unit,
@@ -63,8 +66,9 @@ class CommonGrpcRoutesTest extends ServerGrpcFixture {
       dlcNodeF = Future.successful(dlcNode)
     )
 
-    withAuthClient(server, password) { client =>
-      client.getVersion(GetVersionRequest())
+    withClient(server, GrpcClientTls.TrustCert(tls.certPath), password) {
+      client =>
+        client.getVersion(GetVersionRequest())
     }
       .map { response =>
         assert(response.version == Option(EnvUtil.getVersion))
@@ -74,12 +78,14 @@ class CommonGrpcRoutesTest extends ServerGrpcFixture {
   it must "reject authentication with an invalid password" in { _ =>
     val serverPassword = "topsecret"
     val clientPassword = "wrong-password"
+    val tls = freshTls()
     val dlcNode = MockDLCNodeApi.fresh()
     val server = new ServerGrpc(
       datadir = FileUtil.tmpDir().toPath,
       rpchost = "localhost",
       port = 0,
       rpcPassword = serverPassword,
+      tlsOpt = Some(tls.context),
       chainApi = MockChainApi,
       network = network,
       startedTorConfigF = Future.unit,
@@ -87,8 +93,9 @@ class CommonGrpcRoutesTest extends ServerGrpcFixture {
       dlcNodeF = Future.successful(dlcNode)
     )
 
-    withAuthClient(server, clientPassword) { client =>
-      client.getVersion(GetVersionRequest()).failed
+    withClient(server, GrpcClientTls.TrustCert(tls.certPath), clientPassword) {
+      client =>
+        client.getVersion(GetVersionRequest()).failed
     }
       .map { err =>
         assert(err.isInstanceOf[StatusRuntimeException])
@@ -97,15 +104,88 @@ class CommonGrpcRoutesTest extends ServerGrpcFixture {
       }
   }
 
+  it must "reject a client that connects without TLS" in { _ =>
+    val tls = freshTls()
+    val server = mockServer(rpchost = "localhost", tlsOpt = Some(tls.context))
+    withClient(server, GrpcClientTls.Plaintext, "topsecret") { client =>
+      client.getVersion(GetVersionRequest()).failed
+    }.map { err =>
+      assert(err.isInstanceOf[StatusRuntimeException])
+    }
+  }
+
+  it must "reject a server certificate the client doesn't trust" in { _ =>
+    val serverTls = freshTls()
+    val otherTls = freshTls()
+    val server =
+      mockServer(rpchost = "localhost", tlsOpt = Some(serverTls.context))
+    withClient(server,
+               GrpcClientTls.TrustCert(otherTls.certPath),
+               "topsecret") { client =>
+      client.getVersion(GetVersionRequest()).failed
+    }.map { err =>
+      assert(err.isInstanceOf[StatusRuntimeException])
+      val grpcErr = err.asInstanceOf[StatusRuntimeException]
+      assert(grpcErr.getStatus.getCode == Status.Code.UNAVAILABLE)
+    }
+  }
+
+  it must "serve without TLS on a loopback address when TLS is off" in { _ =>
+    val server = mockServer(rpchost = "localhost", tlsOpt = None)
+    withClient(server, GrpcClientTls.Plaintext, "topsecret") { client =>
+      client.getVersion(GetVersionRequest())
+    }.map { response =>
+      assert(response.version == Option(EnvUtil.getVersion))
+    }
+  }
+
+  it must "refuse to serve without TLS on a non-loopback address" in { _ =>
+    assertThrows[IllegalArgumentException] {
+      mockServer(rpchost = "0.0.0.0", tlsOpt = None)
+    }
+  }
+
+  private case class TestTls(certPath: Path, context: HttpsConnectionContext)
+
+  /** A self-signed certificate and key generated in a fresh temp directory */
+  private def freshTls(): TestTls = {
+    val dir = FileUtil.tmpDir().toPath
+    val certPath = dir.resolve(GrpcTls.defaultCertFileName)
+    val context = GrpcTls.loadOrCreateServerContext(
+      certPath = certPath,
+      keyPath = dir.resolve(GrpcTls.defaultKeyFileName),
+      hosts = Vector.empty)
+    TestTls(certPath, context)
+  }
+
+  private def mockServer(
+      rpchost: String,
+      tlsOpt: Option[HttpsConnectionContext]): ServerGrpc = {
+    new ServerGrpc(
+      datadir = FileUtil.tmpDir().toPath,
+      rpchost = rpchost,
+      port = 0,
+      rpcPassword = "topsecret",
+      tlsOpt = tlsOpt,
+      chainApi = MockChainApi,
+      network = network,
+      startedTorConfigF = Future.unit,
+      nodeApiF = Future.successful(MockNodeApi),
+      dlcNodeF = Future.successful(MockDLCNodeApi.fresh())
+    )
+  }
+
   /** Starts `server`, which binds port 0, then connects a client to the port it
     * got. Closes the client and stops the server once `f` completes.
     */
-  private def withAuthClient[T](server: ServerGrpc, password: String)(
-      f: CommonRoutesClient => Future[T]): Future[T] = {
+  private def withClient[T](
+      server: ServerGrpc,
+      tls: GrpcClientTls,
+      password: String)(f: CommonRoutesClient => Future[T]): Future[T] = {
     server.start().flatMap { _ =>
-      val clientSettings = org.apache.pekko.grpc.GrpcClientSettings
-        .connectToServiceAt("localhost", server.getPort)
-        .withTls(false)
+      val clientSettings = tls
+        .configure(org.apache.pekko.grpc.GrpcClientSettings
+          .connectToServiceAt("localhost", server.getPort))
         .withCallCredentials(GrpcAuth.basicCallCredentials(password))
       val client = CommonRoutesClient(clientSettings)
       f(client).transformWith { result =>

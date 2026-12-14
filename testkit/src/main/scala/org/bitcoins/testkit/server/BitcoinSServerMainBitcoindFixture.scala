@@ -37,7 +37,9 @@ trait BitcoinSServerMainBitcoindFixture
 
         // needed for fundWalletWithBitcoind
         cliConfig = Config(rpcPortOpt = Some(server.rpcPort),
-                           rpcPassword = config.rpcPassword)
+                           rpcPassword = config.rpcPassword,
+                           tlsCertOpt = None,
+                           noTls = false)
         _ = ConsoleCli.exec(CreateNewAccount(config.walletConf.defaultPurpose),
                             cliConfig)
         addresses = Vector
