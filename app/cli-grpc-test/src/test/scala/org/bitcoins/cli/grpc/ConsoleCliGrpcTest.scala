@@ -189,97 +189,110 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
 
   it must "execute isempty" in { case clientServer =>
     val port = clientServer.server.getPort
-    exec(port, "isempty").map { response =>
-      assert(response == "true")
+    exec(port, clientServer.appConfig.grpcTlsCertPath, "isempty").map {
+      response =>
+        assert(response == "true")
     }
   }
 
   it must "execute getbalance" in { case clientServer =>
     val port = clientServer.server.getPort
-    exec(port, "getbalance").map { response =>
-      assert(response == "0")
+    exec(port, clientServer.appConfig.grpcTlsCertPath, "getbalance").map {
+      response =>
+        assert(response == "0")
     }
   }
 
   it must "execute getconfirmedbalance" in { case clientServer =>
     val port = clientServer.server.getPort
-    exec(port, "getconfirmedbalance").map { response =>
-      assert(response == "0")
-    }
+    exec(port, clientServer.appConfig.grpcTlsCertPath, "getconfirmedbalance")
+      .map { response =>
+        assert(response == "0")
+      }
   }
 
   it must "execute getunconfirmedbalance" in { case clientServer =>
     val port = clientServer.server.getPort
-    exec(port, "getunconfirmedbalance").map { response =>
-      assert(response == "0")
-    }
+    exec(port, clientServer.appConfig.grpcTlsCertPath, "getunconfirmedbalance")
+      .map { response =>
+        assert(response == "0")
+      }
   }
 
   it must "execute getbalances" in { case clientServer =>
     val port = clientServer.server.getPort
-    exec(port, "getbalances").map { response =>
-      val json = ujson.read(response)
-      assert(json("confirmed").num == 0)
-      assert(json("unconfirmed").num == 0)
-      assert(json("reserved").num == 0)
-      assert(json("total").num == 0)
+    exec(port, clientServer.appConfig.grpcTlsCertPath, "getbalances").map {
+      response =>
+        val json = ujson.read(response)
+        assert(json("confirmed").num == 0)
+        assert(json("unconfirmed").num == 0)
+        assert(json("reserved").num == 0)
+        assert(json("total").num == 0)
     }
   }
 
   it must "execute getutxos" in { case clientServer =>
     val port = clientServer.server.getPort
-    exec(port, "getutxos").map { response =>
-      assert(response == "[]")
+    exec(port, clientServer.appConfig.grpcTlsCertPath, "getutxos").map {
+      response =>
+        assert(response == "[]")
     }
   }
 
   it must "execute getreservedutxos" in { case clientServer =>
     val port = clientServer.server.getPort
-    exec(port, "getreservedutxos").map { response =>
-      assert(response == "[]")
+    exec(port, clientServer.appConfig.grpcTlsCertPath, "getreservedutxos").map {
+      response =>
+        assert(response == "[]")
     }
   }
 
   it must "execute getaddresses" in { case clientServer =>
     val port = clientServer.server.getPort
-    exec(port, "getaddresses").map { response =>
-      assert(response == "[]")
+    exec(port, clientServer.appConfig.grpcTlsCertPath, "getaddresses").map {
+      response =>
+        assert(response == "[]")
     }
   }
 
   it must "execute getspentaddresses" in { case clientServer =>
     val port = clientServer.server.getPort
-    exec(port, "getspentaddresses").map { response =>
-      assert(response == "[]")
-    }
+    exec(port, clientServer.appConfig.grpcTlsCertPath, "getspentaddresses")
+      .map { response =>
+        assert(response == "[]")
+      }
   }
 
   it must "execute getfundedaddresses" in { case clientServer =>
     val port = clientServer.server.getPort
-    exec(port, "getfundedaddresses").map { response =>
-      assert(response == "[]")
-    }
+    exec(port, clientServer.appConfig.grpcTlsCertPath, "getfundedaddresses")
+      .map { response =>
+        assert(response == "[]")
+      }
   }
 
   it must "execute getunusedaddresses" in { case clientServer =>
     val port = clientServer.server.getPort
-    exec(port, "getunusedaddresses").map { response =>
-      assert(response == "[]")
-    }
+    exec(port, clientServer.appConfig.grpcTlsCertPath, "getunusedaddresses")
+      .map { response =>
+        assert(response == "[]")
+      }
   }
 
   it must "execute getaccounts" in { case clientServer =>
     val port = clientServer.server.getPort
-    exec(port, "getaccounts").map { response =>
-      val accounts = ujson.read(response).arr
-      assert(accounts.nonEmpty)
+    exec(port, clientServer.appConfig.grpcTlsCertPath, "getaccounts").map {
+      response =>
+        val accounts = ujson.read(response).arr
+        assert(accounts.nonEmpty)
     }
   }
 
   it must "execute getaddresslabels" in { case clientServer =>
     val port = clientServer.server.getPort
-    exec(port, "getaddresslabels").map { response =>
-      assert(response == "[]")
+    exec(port, clientServer.appConfig.grpcTlsCertPath, "getaddresslabels").map {
+      response =>
+        assert(response == "[]")
     }
   }
 
@@ -387,27 +400,33 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
 
   it must "execute walletinfo" in { case clientServer =>
     val port = clientServer.server.getPort
-    exec(port, "walletinfo").map { response =>
-      val json = ujson.read(response)
-      assert(json.obj.contains("walletName"))
-      assert(json.obj.contains("rootXpub"))
-      assert(json.obj.contains("xpub"))
-      assert(json.obj.contains("hdAccount"))
-      assert(json.obj.contains("height"))
-      assert(json.obj.contains("blockHash"))
+    exec(port, clientServer.appConfig.grpcTlsCertPath, "walletinfo").map {
+      response =>
+        val json = ujson.read(response)
+        assert(json.obj.contains("walletName"))
+        assert(json.obj.contains("rootXpub"))
+        assert(json.obj.contains("xpub"))
+        assert(json.obj.contains("hdAccount"))
+        assert(json.obj.contains("height"))
+        assert(json.obj.contains("blockHash"))
     }
   }
 
   it must "execute getnewaddress" in { case clientServer =>
     val port = clientServer.server.getPort
-    exec(port, "getnewaddress").map { response =>
-      assert(response.nonEmpty)
+    exec(port, clientServer.appConfig.grpcTlsCertPath, "getnewaddress").map {
+      response =>
+        assert(response.nonEmpty)
     }
   }
 
   it must "execute getnewaddress with label" in { case clientServer =>
     val port = clientServer.server.getPort
-    exec(port, "getnewaddress", "--label", "test-label").map { response =>
+    exec(port,
+         clientServer.appConfig.grpcTlsCertPath,
+         "getnewaddress",
+         "--label",
+         "test-label").map { response =>
       assert(response.nonEmpty)
     }
   }
@@ -415,7 +434,10 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
   it must "execute gettransaction for unknown txid" in { case clientServer =>
     val port = clientServer.server.getPort
     val zeroTxId = "0" * 64
-    exec(port, "gettransaction", zeroTxId).map { response =>
+    exec(port,
+         clientServer.appConfig.grpcTlsCertPath,
+         "gettransaction",
+         zeroTxId).map { response =>
       assert(response == "null")
     }
   }
@@ -424,8 +446,13 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
     case clientServer =>
       val port = clientServer.server.getPort
       for {
-        addrResponse <- exec(port, "getnewaddress")
-        tagsResponse <- exec(port, "getaddresstags", addrResponse)
+        addrResponse <- exec(port,
+                             clientServer.appConfig.grpcTlsCertPath,
+                             "getnewaddress")
+        tagsResponse <- exec(port,
+                             clientServer.appConfig.grpcTlsCertPath,
+                             "getaddresstags",
+                             addrResponse)
       } yield {
         assert(tagsResponse == "[]")
       }
@@ -435,8 +462,13 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
     case clientServer =>
       val port = clientServer.server.getPort
       for {
-        addrResponse <- exec(port, "getnewaddress")
-        labelResponse <- exec(port, "getaddresslabel", addrResponse)
+        addrResponse <- exec(port,
+                             clientServer.appConfig.grpcTlsCertPath,
+                             "getnewaddress")
+        labelResponse <- exec(port,
+                              clientServer.appConfig.grpcTlsCertPath,
+                              "getaddresslabel",
+                              addrResponse)
       } yield {
         assert(labelResponse == "[]")
       }
@@ -446,9 +478,18 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
     val port = clientServer.server.getPort
     val label = "my-test-label"
     for {
-      addrResponse <- exec(port, "getnewaddress")
-      labelResult <- exec(port, "labeladdress", addrResponse, label)
-      tagsResponse <- exec(port, "getaddresstags", addrResponse)
+      addrResponse <- exec(port,
+                           clientServer.appConfig.grpcTlsCertPath,
+                           "getnewaddress")
+      labelResult <- exec(port,
+                          clientServer.appConfig.grpcTlsCertPath,
+                          "labeladdress",
+                          addrResponse,
+                          label)
+      tagsResponse <- exec(port,
+                           clientServer.appConfig.grpcTlsCertPath,
+                           "getaddresstags",
+                           addrResponse)
     } yield {
       assert(labelResult.contains(label))
       val tags = ujson.read(tagsResponse).arr.map(_.str)
@@ -460,9 +501,18 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
     val port = clientServer.server.getPort
     val label = "label-for-label-test"
     for {
-      addrResponse <- exec(port, "getnewaddress")
-      _ <- exec(port, "labeladdress", addrResponse, label)
-      labelResponse <- exec(port, "getaddresslabel", addrResponse)
+      addrResponse <- exec(port,
+                           clientServer.appConfig.grpcTlsCertPath,
+                           "getnewaddress")
+      _ <- exec(port,
+                clientServer.appConfig.grpcTlsCertPath,
+                "labeladdress",
+                addrResponse,
+                label)
+      labelResponse <- exec(port,
+                            clientServer.appConfig.grpcTlsCertPath,
+                            "getaddresslabel",
+                            addrResponse)
     } yield {
       val labels = ujson.read(labelResponse).arr.map(_.str)
       assert(labels.contains(label))
@@ -473,10 +523,23 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
     val port = clientServer.server.getPort
     val label = "drop-me"
     for {
-      addrResponse <- exec(port, "getnewaddress")
-      _ <- exec(port, "labeladdress", addrResponse, label)
-      dropResult <- exec(port, "dropaddresslabel", addrResponse, label)
-      tagsAfter <- exec(port, "getaddresstags", addrResponse)
+      addrResponse <- exec(port,
+                           clientServer.appConfig.grpcTlsCertPath,
+                           "getnewaddress")
+      _ <- exec(port,
+                clientServer.appConfig.grpcTlsCertPath,
+                "labeladdress",
+                addrResponse,
+                label)
+      dropResult <- exec(port,
+                         clientServer.appConfig.grpcTlsCertPath,
+                         "dropaddresslabel",
+                         addrResponse,
+                         label)
+      tagsAfter <- exec(port,
+                        clientServer.appConfig.grpcTlsCertPath,
+                        "getaddresstags",
+                        addrResponse)
     } yield {
       assert(dropResult.contains("dropped"))
       val tags = ujson.read(tagsAfter).arr.map(_.str)
@@ -487,11 +550,27 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
   it must "execute dropaddresslabels" in { case clientServer =>
     val port = clientServer.server.getPort
     for {
-      addrResponse <- exec(port, "getnewaddress")
-      _ <- exec(port, "labeladdress", addrResponse, "lbl1")
-      _ <- exec(port, "labeladdress", addrResponse, "lbl2")
-      dropResult <- exec(port, "dropaddresslabels", addrResponse)
-      tagsAfter <- exec(port, "getaddresstags", addrResponse)
+      addrResponse <- exec(port,
+                           clientServer.appConfig.grpcTlsCertPath,
+                           "getnewaddress")
+      _ <- exec(port,
+                clientServer.appConfig.grpcTlsCertPath,
+                "labeladdress",
+                addrResponse,
+                "lbl1")
+      _ <- exec(port,
+                clientServer.appConfig.grpcTlsCertPath,
+                "labeladdress",
+                addrResponse,
+                "lbl2")
+      dropResult <- exec(port,
+                         clientServer.appConfig.grpcTlsCertPath,
+                         "dropaddresslabels",
+                         addrResponse)
+      tagsAfter <- exec(port,
+                        clientServer.appConfig.grpcTlsCertPath,
+                        "getaddresstags",
+                        addrResponse)
     } yield {
       assert(dropResult.nonEmpty)
       assert(tagsAfter == "[]")
@@ -501,7 +580,11 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
   it must "execute lockunspent unlock with empty wallet" in {
     case clientServer =>
       val port = clientServer.server.getPort
-      exec(port, "lockunspent", "true", "[]").map { response =>
+      exec(port,
+           clientServer.appConfig.grpcTlsCertPath,
+           "lockunspent",
+           "true",
+           "[]").map { response =>
         assert(response == "false")
       }
   }
@@ -509,8 +592,13 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
   it must "execute getaddressinfo for a known address" in { case clientServer =>
     val port = clientServer.server.getPort
     for {
-      addrResponse <- exec(port, "getnewaddress")
-      infoResponse <- exec(port, "getaddressinfo", addrResponse)
+      addrResponse <- exec(port,
+                           clientServer.appConfig.grpcTlsCertPath,
+                           "getnewaddress")
+      infoResponse <- exec(port,
+                           clientServer.appConfig.grpcTlsCertPath,
+                           "getaddressinfo",
+                           addrResponse)
     } yield {
       val json = ujson.read(infoResponse)
       assert(!json("pubkey").isNull)
@@ -523,7 +611,10 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
       val port = clientServer.server.getPort
       val p2wpkh = P2WPKHWitnessSPKV0(ECPublicKey.freshPublicKey)
       val unknownAddr = BitcoinAddress.fromScriptPubKey(p2wpkh, RegTest)
-      exec(port, "getaddressinfo", unknownAddr.toString).map { response =>
+      exec(port,
+           clientServer.appConfig.grpcTlsCertPath,
+           "getaddressinfo",
+           unknownAddr.toString).map { response =>
         val json = ujson.read(response)
         assert(json("pubkey").isNull)
         assert(json("hdPath").isNull)
@@ -533,17 +624,22 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
   it must "execute createnewaccount with segwit purpose" in {
     case clientServer =>
       val port = clientServer.server.getPort
-      exec(port, "createnewaccount", HDPurpose.SegWit.toString).map {
-        response =>
-          // response is a JSON array of xpubs
-          val xpubs = ujson.read(response).arr
-          assert(xpubs.nonEmpty)
+      exec(port,
+           clientServer.appConfig.grpcTlsCertPath,
+           "createnewaccount",
+           HDPurpose.SegWit.toString).map { response =>
+        // response is a JSON array of xpubs
+        val xpubs = ujson.read(response).arr
+        assert(xpubs.nonEmpty)
       }
   }
 
   it must "execute rescan" in { case clientServer =>
     val port = clientServer.server.getPort
-    exec(port, "rescan", "--ignorecreationtime").map { response =>
+    exec(port,
+         clientServer.appConfig.grpcTlsCertPath,
+         "rescan",
+         "--ignorecreationtime").map { response =>
       assert(
         response.contains("Rescan started.") || response.contains(
           "Rescan done."))
@@ -552,9 +648,10 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
 
   it must "execute estimatefee" in { case clientServer =>
     val port = clientServer.server.getPort
-    exec(port, "estimatefee").map { response =>
-      val value = response.toDouble
-      assert(value >= -1.0)
+    exec(port, clientServer.appConfig.grpcTlsCertPath, "estimatefee").map {
+      response =>
+        val value = response.toDouble
+        assert(value >= -1.0)
     }
   }
 

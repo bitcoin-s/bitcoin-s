@@ -113,9 +113,11 @@ class CommonGrpcRoutesTest extends ServerGrpcFixture {
       }
   }
 
-  it must "reject a client that connects without TLS" in { _ =>
+  it must "reject a client that connects without TLS" in { clientServer =>
     val tls = freshTls()
-    val server = mockServer(rpchost = "localhost", tlsOpt = Some(tls.context))
+    val server = mockServer(clientServer = clientServer,
+                            rpchost = "localhost",
+                            tlsOpt = Some(tls.context))
     withClient(server, GrpcClientTls.Plaintext, "topsecret") { client =>
       client.getVersion(GetVersionRequest()).failed
     }.map { err =>
@@ -123,35 +125,44 @@ class CommonGrpcRoutesTest extends ServerGrpcFixture {
     }
   }
 
-  it must "reject a server certificate the client doesn't trust" in { _ =>
-    val serverTls = freshTls()
-    val otherTls = freshTls()
-    val server =
-      mockServer(rpchost = "localhost", tlsOpt = Some(serverTls.context))
-    withClient(server,
-               GrpcClientTls.TrustCert(otherTls.certPath),
-               "topsecret") { client =>
-      client.getVersion(GetVersionRequest()).failed
-    }.map { err =>
-      assert(err.isInstanceOf[StatusRuntimeException])
-      val grpcErr = err.asInstanceOf[StatusRuntimeException]
-      assert(grpcErr.getStatus.getCode == Status.Code.UNAVAILABLE)
-    }
+  it must "reject a server certificate the client doesn't trust" in {
+    clientServer =>
+      val serverTls = freshTls()
+      val otherTls = freshTls()
+      val server =
+        mockServer(clientServer = clientServer,
+                   rpchost = "localhost",
+                   tlsOpt = Some(serverTls.context))
+      withClient(server,
+                 GrpcClientTls.TrustCert(otherTls.certPath),
+                 "topsecret") { client =>
+        client.getVersion(GetVersionRequest()).failed
+      }.map { err =>
+        assert(err.isInstanceOf[StatusRuntimeException])
+        val grpcErr = err.asInstanceOf[StatusRuntimeException]
+        assert(grpcErr.getStatus.getCode == Status.Code.UNAVAILABLE)
+      }
   }
 
-  it must "serve without TLS on a loopback address when TLS is off" in { _ =>
-    val server = mockServer(rpchost = "localhost", tlsOpt = None)
-    withClient(server, GrpcClientTls.Plaintext, "topsecret") { client =>
-      client.getVersion(GetVersionRequest())
-    }.map { response =>
-      assert(response.version == Option(EnvUtil.getVersion))
-    }
+  it must "serve without TLS on a loopback address when TLS is off" in {
+    clientServer =>
+      val server = mockServer(clientServer = clientServer,
+                              rpchost = "localhost",
+                              tlsOpt = None)
+      withClient(server, GrpcClientTls.Plaintext, "topsecret") { client =>
+        client.getVersion(GetVersionRequest())
+      }.map { response =>
+        assert(response.version == Option(EnvUtil.getVersion))
+      }
   }
 
-  it must "refuse to serve without TLS on a non-loopback address" in { _ =>
-    assertThrows[IllegalArgumentException] {
-      mockServer(rpchost = "0.0.0.0", tlsOpt = None)
-    }
+  it must "refuse to serve without TLS on a non-loopback address" in {
+    clientServer =>
+      assertThrows[IllegalArgumentException] {
+        mockServer(clientServer = clientServer,
+                   rpchost = "0.0.0.0",
+                   tlsOpt = None)
+      }
   }
 
   private case class TestTls(certPath: Path, context: HttpsConnectionContext)
@@ -168,6 +179,7 @@ class CommonGrpcRoutesTest extends ServerGrpcFixture {
   }
 
   private def mockServer(
+      clientServer: FixtureParam,
       rpchost: String,
       tlsOpt: Option[HttpsConnectionContext]): ServerGrpc = {
     new ServerGrpc(
@@ -180,7 +192,10 @@ class CommonGrpcRoutesTest extends ServerGrpcFixture {
       network = network,
       startedTorConfigF = Future.unit,
       nodeApiF = Future.successful(MockNodeApi),
-      dlcNodeF = Future.successful(MockDLCNodeApi.fresh())
+      dlcNodeF = Future.successful(MockDLCNodeApi.fresh()),
+      walletApiF = Future.successful(clientServer.walletApi),
+      walletLifecycleApiF = Future.successful(
+        new LoaderWalletGrpcLifecycleApi(clientServer.walletLoader))
     )
   }
 
