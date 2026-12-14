@@ -2,6 +2,7 @@ package org.bitcoins.server
 
 import org.apache.pekko.stream.StreamDetachedException
 import org.bitcoins.asyncutil.AsyncUtil
+import org.bitcoins.core.api.wallet.WalletLoaderApi
 import org.bitcoins.core.protocol.BitcoinAddress
 import org.bitcoins.dlc.wallet.callback.DLCWalletCallbacks
 import org.bitcoins.wallet.callback.WalletCallbacks
@@ -11,6 +12,7 @@ import org.bitcoins.testkit.server.WalletLoaderFixtures
 import org.bitcoins.wallet.models.WalletStateDescriptorDAO
 import org.scalatest.FutureOutcome
 
+import java.nio.file.Files
 import java.util.concurrent.ConcurrentLinkedQueue
 import scala.concurrent.Future
 import scala.concurrent.duration.DurationInt
@@ -37,6 +39,25 @@ class DLCWalletBitcoindBackendLoaderTest extends WalletLoaderFixtures {
     loadedWalletF.map { _ =>
       assert(loader.isWalletLoaded)
     }
+  }
+
+  it must "load wallets and follow the loaded wallet's seed through WalletLoaderApi" in {
+    walletHolderWithLoader =>
+      val loader: WalletLoaderApi = walletHolderWithLoader.loaderApi
+      for {
+        _ <- loader.loadWallet(walletNameOpt = Some("seedwallet"),
+                               aesPasswordOpt = None)
+        namedSeed = loader.seedPath
+        _ <- loader.loadWallet(walletNameOpt = None, aesPasswordOpt = None)
+        defaultSeed = loader.seedPath
+      } yield {
+        assert(namedSeed.getParent == loader.seedFolder)
+        assert(namedSeed.getFileName.toString.startsWith("seedwallet-"))
+        assert(Files.exists(namedSeed))
+        assert(defaultSeed.getParent == loader.seedFolder)
+        assert(defaultSeed != namedSeed)
+        assert(Files.exists(defaultSeed))
+      }
   }
 
   it must "remember the loaded wallet so the server loads it again on restart" in {
