@@ -12,7 +12,11 @@ The server project is the aggregation of these three sub projects
 2. [Chain](../chain/chain.md)
 3. [Node](../node/node.md)
 
-The server project provides a way to access information from these three projects via a JSON RPC.
+The server project provides a way to access information from these three projects via a JSON RPC and a [gRPC server](grpc.md).
+
+> **Deprecation notice:** the JSON RPC endpoint (`rpcport`, `9999` by default) will be removed in
+> the bitcoin-s 2.0 release. The server also serves every command over [gRPC](grpc.md); new
+> integrations should use that instead.
 
 ## Building the server
 

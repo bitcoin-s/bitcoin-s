@@ -10,6 +10,7 @@
     "Applications": [
       "applications/cli",
       "applications/server",
+      "applications/grpc",
       "applications/gui",
       "applications/server-systemd"
     ],
