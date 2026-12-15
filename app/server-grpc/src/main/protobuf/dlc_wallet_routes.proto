@@ -1,0 +1,182 @@
+syntax = "proto3";
+
+package org.bitcoins.server.grpc;
+
+option java_package = "org.bitcoins.server.grpc";
+option java_multiple_files = true;
+
+// DLCWalletRoutes provides the wallet's DLC RPC endpoints for the Bitcoin-S
+// gRPC server: creating, accepting, signing, funding, executing and refunding
+// DLCs, and looking them up.
+//
+// DLC messages (offer, accept, sign) are hex encoded LN messages. Requests also
+// accept a bare TLV. dlc_id and temp_contract_id are hex sha256 hashes,
+// contract_id is hex. Addresses of peers are host:port.
+//
+// The *FromFile RPCs read the message from a file on the server and, given a
+// destination, write their result to a file on the server, like the HTTP
+// server does.
+service DLCWalletRoutes {
+  rpc GetDlcs(GetDlcsRequest) returns (GetDlcsResponse);
+  rpc GetDlc(GetDlcRequest) returns (GetDlcResponse);
+  rpc GetDlcOffer(GetDlcOfferRequest) returns (DlcOfferResponse);
+  rpc CancelDlc(CancelDlcRequest) returns (CancelDlcResponse);
+  rpc CreateDlcOffer(CreateDlcOfferRequest) returns (DlcOfferResponse);
+  rpc AcceptDlcOffer(AcceptDlcOfferRequest) returns (DlcAcceptResponse);
+  rpc AcceptDlcOfferFromFile(AcceptDlcOfferFromFileRequest)
+      returns (DlcAcceptResponse);
+  rpc SignDlc(SignDlcRequest) returns (DlcSignResponse);
+  rpc SignDlcFromFile(SignDlcFromFileRequest) returns (DlcSignResponse);
+  rpc AddDlcSigs(AddDlcSigsRequest) returns (AddDlcSigsResponse);
+  rpc AddDlcSigsFromFile(DlcFromFileRequest) returns (AddDlcSigsResponse);
+  rpc AddDlcSigsAndBroadcast(AddDlcSigsRequest) returns (DlcBroadcastResponse);
+  rpc AddDlcSigsAndBroadcastFromFile(DlcFromFileRequest)
+      returns (DlcBroadcastResponse);
+  rpc GetDlcFundingTx(GetDlcFundingTxRequest) returns (GetDlcFundingTxResponse);
+  rpc BroadcastDlcFundingTx(BroadcastDlcFundingTxRequest)
+      returns (DlcBroadcastResponse);
+  rpc ExecuteDlc(ExecuteDlcRequest) returns (DlcClosingTxResponse);
+  rpc ExecuteDlcRefund(ExecuteDlcRefundRequest) returns (DlcClosingTxResponse);
+  rpc GetDlcWalletAccounting(GetDlcWalletAccountingRequest)
+      returns (GetDlcWalletAccountingResponse);
+}
+
+message GetDlcsRequest {
+  // only the DLCs with this contact, as host:port
+  optional string contact = 1;
+}
+
+message GetDlcsResponse {
+  // a JSON array of the DLCs, as the HTTP server returns them
+  string json = 1;
+}
+
+message GetDlcRequest {
+  string dlc_id = 1;
+}
+
+message GetDlcResponse {
+  // the DLC as JSON, as the HTTP server returns it, absent if there is none
+  optional string json = 1;
+}
+
+message GetDlcOfferRequest {
+  string temp_contract_id = 1;
+}
+
+message DlcOfferResponse {
+  string offer_hex = 1;
+}
+
+message CancelDlcRequest {
+  string dlc_id = 1;
+}
+
+message CancelDlcResponse {}
+
+message CreateDlcOfferRequest {
+  string contract_info_hex = 1;
+  int64 collateral_sats = 2;
+  optional int64 fee_rate_sats_per_vbyte = 3;
+  // the funding transaction's locktime, the wallet picks one if absent
+  optional int64 locktime = 4;
+  int64 refund_locktime = 5;
+  optional string external_payout_address = 6;
+  optional string external_change_address = 7;
+  optional string peer_address = 8;
+}
+
+message AcceptDlcOfferRequest {
+  string offer_hex = 1;
+  optional string peer_address = 2;
+  optional string external_payout_address = 3;
+  optional string external_change_address = 4;
+}
+
+message AcceptDlcOfferFromFileRequest {
+  // a file on the server holding the offer
+  string path = 1;
+  // a file on the server to write the accept to
+  optional string destination = 2;
+  optional string external_payout_address = 3;
+  optional string external_change_address = 4;
+}
+
+message DlcAcceptResponse {
+  string accept_hex = 1;
+  // the absolute path of the file the accept was written to, if a
+  // destination was given
+  optional string written_to = 2;
+}
+
+message SignDlcRequest {
+  string accept_hex = 1;
+}
+
+message SignDlcFromFileRequest {
+  // a file on the server holding the accept
+  string path = 1;
+  // a file on the server to write the sign message to
+  optional string destination = 2;
+}
+
+message DlcSignResponse {
+  string sign_hex = 1;
+  // the absolute path of the file the sign message was written to, if a
+  // destination was given
+  optional string written_to = 2;
+}
+
+message AddDlcSigsRequest {
+  string sign_hex = 1;
+}
+
+message DlcFromFileRequest {
+  // a file on the server holding the message
+  string path = 1;
+}
+
+message AddDlcSigsResponse {
+  string contract_id = 1;
+}
+
+message DlcBroadcastResponse {
+  string txid = 1;
+}
+
+message GetDlcFundingTxRequest {
+  string contract_id = 1;
+}
+
+message GetDlcFundingTxResponse {
+  string tx_hex = 1;
+}
+
+message BroadcastDlcFundingTxRequest {
+  string contract_id = 1;
+}
+
+message ExecuteDlcRequest {
+  string contract_id = 1;
+  // hex encoded oracle attestments
+  repeated string oracle_sigs = 2;
+  bool no_broadcast = 3;
+}
+
+message ExecuteDlcRefundRequest {
+  string contract_id = 1;
+  bool no_broadcast = 2;
+}
+
+message DlcClosingTxResponse {
+  string txid = 1;
+  // the closing transaction, only set when no_broadcast was requested
+  optional string tx_hex = 2;
+}
+
+message GetDlcWalletAccountingRequest {}
+
+message GetDlcWalletAccountingResponse {
+  // the DLC wallet's accounting as JSON, as the HTTP server returns it
+  string json = 1;
+}

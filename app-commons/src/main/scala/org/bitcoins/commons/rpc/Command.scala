@@ -849,10 +849,12 @@ object SendToAddress extends ServerJsonModels {
 case class GetDLCs(contactId: Option[InetSocketAddress])
     extends CliCommand
     with AppServerCliCommand
+    with CliGrpcCommand
 
 case object GetDLCs
     extends CliCommand
     with AppServerCliCommand
+    with CliGrpcCommand
     with ServerJsonModels {
 
   def fromJsArr(jsArr: ujson.Arr): Try[GetDLCs] = {
@@ -877,6 +879,7 @@ case object GetDLCs
 case class GetDLC(dlcId: Sha256Digest)
     extends CliCommand
     with AppServerCliCommand
+    with CliGrpcCommand
 
 object GetDLC extends ServerJsonModels {
 
@@ -910,6 +913,7 @@ case class CreateDLCOffer(
     peerAddressOpt: Option[InetSocketAddress]
 ) extends CliCommand
     with AppServerCliCommand
+    with CliGrpcCommand
 
 object CreateDLCOffer extends ServerJsonModels {
 
@@ -1103,6 +1107,7 @@ case class AcceptDLCOffer(
     peerAddress: Option[InetSocketAddress]
 ) extends CliCommand
     with AcceptDLCCliCommand
+    with CliGrpcCommand
 
 object AcceptDLCOffer extends ServerJsonModels {
 
@@ -1215,10 +1220,12 @@ object AcceptDLC extends ServerJsonModels {
 case class SignDLCFromFile(path: Path, destination: Option[Path])
     extends CliCommand
     with SignDLCCliCommand
+    with CliGrpcCommand
 
 case class SignDLC(accept: LnMessage[DLCAcceptTLV])
     extends CliCommand
     with SignDLCCliCommand
+    with CliGrpcCommand
 
 object SignDLC extends ServerJsonModels {
 
@@ -1246,6 +1253,7 @@ object SignDLC extends ServerJsonModels {
 case class AddDLCSigs(sigs: LnMessage[DLCSignTLV])
     extends CliCommand
     with AddDLCSigsCliCommand
+    with CliGrpcCommand
 
 object AddDLCSigs extends ServerJsonModels {
 
@@ -1274,6 +1282,7 @@ object AddDLCSigs extends ServerJsonModels {
 case class GetDLCFundingTx(contractId: ByteVector)
     extends CliCommand
     with AppServerCliCommand
+    with CliGrpcCommand
 
 object GetDLCFundingTx extends ServerJsonModels {
 
@@ -1299,6 +1308,7 @@ object GetDLCFundingTx extends ServerJsonModels {
 case class BroadcastDLCFundingTx(contractId: ByteVector)
     extends CliCommand
     with AppServerCliCommand
+    with CliGrpcCommand
 
 object BroadcastDLCFundingTx extends ServerJsonModels {
 
@@ -1326,6 +1336,7 @@ case class ExecuteDLC(
     oracleSigs: Vector[OracleAttestmentTLV],
     noBroadcast: Boolean
 ) extends Broadcastable
+    with CliGrpcCommand
 
 object ExecuteDLC extends ServerJsonModels {
 
@@ -1357,6 +1368,7 @@ object ExecuteDLC extends ServerJsonModels {
 
 case class ExecuteDLCRefund(contractId: ByteVector, noBroadcast: Boolean)
     extends Broadcastable
+    with CliGrpcCommand
 
 object ExecuteDLCRefund extends ServerJsonModels {
 

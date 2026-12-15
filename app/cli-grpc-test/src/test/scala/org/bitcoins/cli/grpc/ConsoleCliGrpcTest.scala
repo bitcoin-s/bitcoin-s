@@ -17,8 +17,13 @@ import org.bitcoins.core.protocol.script.{
   P2SHScriptPubKey,
   P2WPKHWitnessSPKV0
 }
+import org.bitcoins.core.protocol.dlc.models.DLCMessage.DLCOffer
 import org.bitcoins.core.protocol.tlv.{
   ContractInfoV0TLV,
+  DLCAcceptTLV,
+  DLCOfferTLV,
+  DLCSignTLV,
+  LnMessageFactory,
   OracleAnnouncementTLV,
   OracleAnnouncementV0TLV,
   OracleAttestmentV0TLV
@@ -30,7 +35,13 @@ import org.bitcoins.server.grpc.CommonRoutesClient
 import org.bitcoins.testkit.dlc.MockDLCNodeApi
 import org.bitcoins.testkit.fixtures.ServerGrpcFixture
 import org.bitcoins.testkit.util.FileUtil
-import org.bitcoins.testkit.wallet.DLCWalletUtil
+import org.bitcoins.core.wallet.fee.SatoshisPerVirtualByte
+import org.bitcoins.dlc.wallet.DLCWallet
+import org.bitcoins.testkit.wallet.{
+  BitcoinSWalletTest,
+  DLCWalletUtil,
+  FundWalletUtil
+}
 import org.scalatest.{Assertion, FutureOutcome}
 
 import java.nio.file.Files
@@ -853,6 +864,239 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
         "redeemScript" -> spk.hex
       )
       assert(response == expected.render(2))
+    }
+  }
+
+  // DLC commands. The fixture's wallet is one party of each DLC, and a second
+  // wallet, made by withCounterparty, is the other.
+
+  private val dlcContractInfo = DLCWalletUtil.sampleContractInfo
+  private val dlcFeeRate = SatoshisPerVirtualByte.fromLong(10)
+  private val dlcLocktime =
+    DLCWalletUtil.dummyTimeouts.contractMaturity.toUInt32
+  private val dlcRefundLocktime =
+    DLCWalletUtil.dummyTimeouts.contractTimeout.toUInt32
+
+  private def withCounterparty(clientServer: FixtureParam)(
+      f: DLCWallet => Future[Assertion]): Future[Assertion] = {
+    val wallet = clientServer.walletApi
+    val config = getFreshConfig
+    for {
+      _ <- FundWalletUtil.fundWallet(wallet, wallet.walletConfig)
+      funded <- FundWalletUtil.createFundedDLCWallet(
+        nodeApi = clientServer.nodeApi,
+        chainQueryApi = clientServer.chainApi)(using config, system)
+      counterparty = funded.wallet
+      result <- f(counterparty).transformWith { result =>
+        BitcoinSWalletTest
+          .destroyDLCWallet(counterparty)
+          .transform(_ => result)
+      }
+    } yield result
+  }
+
+  private def counterpartyOffer(counterparty: DLCWallet): Future[DLCOffer] =
+    counterparty.createDLCOffer(
+      contractInfo = dlcContractInfo,
+      collateral = DLCWalletUtil.half,
+      feeRateOpt = Some(dlcFeeRate),
+      locktime = dlcLocktime,
+      refundLocktime = dlcRefundLocktime,
+      peerAddressOpt = None,
+      externalPayoutAddressOpt = None,
+      externalChangeAddressOpt = None
+    )
+
+  private def createDLCOfferArgs: Vector[String] =
+    Vector(
+      "createdlcoffer",
+      dlcContractInfo.toTLV.hex,
+      DLCWalletUtil.half.toLong.toString,
+      dlcFeeRate.toLong.toString,
+      dlcRefundLocktime.toLong.toString,
+      "--cetlocktime",
+      dlcLocktime.toLong.toString
+    )
+
+  private def writeTmpFile(hex: String): Path = {
+    val path = FileUtil.tmpDir().toPath.resolve(FileUtil.randomDirName)
+    Files.write(path, hex.getBytes)
+    path
+  }
+
+  it must "execute createdlcoffer, getdlcs, getdlc and canceldlc" in {
+    case clientServer =>
+      val port = clientServer.server.getPort
+      val certPath = clientServer.appConfig.grpcTlsCertPath
+      val wallet = clientServer.walletApi
+      for {
+        _ <- FundWalletUtil.fundWallet(wallet, wallet.walletConfig)
+        offerHex <- exec(port, certPath, createDLCOfferArgs*)
+        dlcs <- wallet.listDLCs()
+        dlcId = dlcs.head.dlcId.hex
+        listed <- exec(port, certPath, "getdlcs")
+        found <- exec(port, certPath, "getdlc", dlcId)
+        cancelled <- exec(port, certPath, "canceldlc", dlcId)
+        afterCancel <- exec(port, certPath, "getdlc", dlcId)
+      } yield {
+        val offer = LnMessageFactory(DLCOfferTLV).fromHex(offerHex).tlv
+        assert(offer.contractInfo == dlcContractInfo.toTLV)
+        assert(ujson.read(listed).arr.map(_("dlcId").str) == Seq(dlcId))
+        assert(ujson.read(found)("state").str == "Offered")
+        assert(cancelled == "Success")
+        assert(afterCancel == "null")
+      }
+  }
+
+  it must "execute acceptdlcoffer, adddlcsigs, getdlcfundingtx, broadcastdlcfundingtx and executedlc" in {
+    case clientServer =>
+      val port = clientServer.server.getPort
+      val certPath = clientServer.appConfig.grpcTlsCertPath
+      withCounterparty(clientServer) { counterparty =>
+        for {
+          offer <- counterpartyOffer(counterparty)
+          acceptHex <- exec(port,
+                            certPath,
+                            "acceptdlcoffer",
+                            offer.toMessage.hex)
+          sign <- counterparty.signDLC(
+            LnMessageFactory(DLCAcceptTLV).fromHex(acceptHex).tlv)
+          contractId = sign.contractId.toHex
+          added <- exec(port, certPath, "adddlcsigs", sign.toMessage.hex)
+          fundingTxHex <- exec(port, certPath, "getdlcfundingtx", contractId)
+          txid <- exec(port, certPath, "broadcastdlcfundingtx", contractId)
+          (_, recipientWinSig) = DLCWalletUtil.getSigs(dlcContractInfo)
+          closingTxHex <- exec(port,
+                               certPath,
+                               "executedlc",
+                               contractId,
+                               recipientWinSig.hex,
+                               "--noBroadcast")
+        } yield {
+          assert(added == s"Successfully added sigs to DLC $contractId")
+          assert(Transaction(fundingTxHex).txIdBE.hex == txid)
+          assert(
+            Transaction(closingTxHex).inputs.exists(
+              _.previousOutput.txIdBE.hex == txid))
+        }
+      }
+  }
+
+  it must "execute acceptdlcofferfromfile and adddlcsigsfromfile" in {
+    case clientServer =>
+      val port = clientServer.server.getPort
+      val certPath = clientServer.appConfig.grpcTlsCertPath
+      val acceptPath =
+        FileUtil.tmpDir().toPath.resolve(FileUtil.randomDirName)
+      withCounterparty(clientServer) { counterparty =>
+        for {
+          offer <- counterpartyOffer(counterparty)
+          offerPath = writeTmpFile(offer.toMessage.hex)
+          written <- exec(port,
+                          certPath,
+                          "acceptdlcofferfromfile",
+                          offerPath.toString,
+                          acceptPath.toString)
+          acceptHex = new String(Files.readAllBytes(acceptPath))
+          sign <- counterparty.signDLC(
+            LnMessageFactory(DLCAcceptTLV).fromHex(acceptHex).tlv)
+          signPath = writeTmpFile(sign.toMessage.hex)
+          added <- exec(port, certPath, "adddlcsigsfromfile", signPath.toString)
+        } yield {
+          assert(written == s"Written to ${acceptPath.toAbsolutePath}")
+          assert(
+            added == s"Successfully added sigs to DLC ${sign.contractId.toHex}")
+        }
+      }
+  }
+
+  it must "execute adddlcsigsandbroadcast" in { case clientServer =>
+    val port = clientServer.server.getPort
+    val certPath = clientServer.appConfig.grpcTlsCertPath
+    withCounterparty(clientServer) { counterparty =>
+      for {
+        offer <- counterpartyOffer(counterparty)
+        acceptHex <- exec(port, certPath, "acceptdlcoffer", offer.toMessage.hex)
+        sign <- counterparty.signDLC(
+          LnMessageFactory(DLCAcceptTLV).fromHex(acceptHex).tlv)
+        txid <- exec(port,
+                     certPath,
+                     "adddlcsigsandbroadcast",
+                     sign.toMessage.hex)
+        fundingTxHex <- exec(port,
+                             certPath,
+                             "getdlcfundingtx",
+                             sign.contractId.toHex)
+      } yield assert(Transaction(fundingTxHex).txIdBE.hex == txid)
+    }
+  }
+
+  it must "execute adddlcsigsandbroadcastfromfile" in { case clientServer =>
+    val port = clientServer.server.getPort
+    val certPath = clientServer.appConfig.grpcTlsCertPath
+    withCounterparty(clientServer) { counterparty =>
+      for {
+        offer <- counterpartyOffer(counterparty)
+        acceptHex <- exec(port, certPath, "acceptdlcoffer", offer.toMessage.hex)
+        sign <- counterparty.signDLC(
+          LnMessageFactory(DLCAcceptTLV).fromHex(acceptHex).tlv)
+        signPath = writeTmpFile(sign.toMessage.hex)
+        txid <- exec(port,
+                     certPath,
+                     "adddlcsigsandbroadcastfromfile",
+                     signPath.toString)
+        fundingTxHex <- exec(port,
+                             certPath,
+                             "getdlcfundingtx",
+                             sign.contractId.toHex)
+      } yield assert(Transaction(fundingTxHex).txIdBE.hex == txid)
+    }
+  }
+
+  it must "execute signdlc and executedlcrefund" in { case clientServer =>
+    val port = clientServer.server.getPort
+    val certPath = clientServer.appConfig.grpcTlsCertPath
+    withCounterparty(clientServer) { counterparty =>
+      for {
+        offerHex <- exec(port, certPath, createDLCOfferArgs*)
+        accept <- counterparty.acceptDLCOffer(
+          LnMessageFactory(DLCOfferTLV).fromHex(offerHex).tlv,
+          None,
+          None,
+          None)
+        signHex <- exec(port, certPath, "signdlc", accept.toMessage.hex)
+        sign = LnMessageFactory(DLCSignTLV).fromHex(signHex).tlv
+        _ <- counterparty.addDLCSigs(sign)
+        fundingTx <- counterparty.broadcastDLCFundingTx(sign.contractId)
+        refundTxHex <- exec(port,
+                            certPath,
+                            "executedlcrefund",
+                            sign.contractId.toHex,
+                            "--noBroadcast")
+      } yield {
+        assert(
+          Transaction(refundTxHex).inputs.exists(
+            _.previousOutput.txIdBE == fundingTx.txIdBE))
+      }
+    }
+  }
+
+  it must "execute signdlcfromfile" in { case clientServer =>
+    val port = clientServer.server.getPort
+    val certPath = clientServer.appConfig.grpcTlsCertPath
+    withCounterparty(clientServer) { counterparty =>
+      for {
+        offerHex <- exec(port, certPath, createDLCOfferArgs*)
+        accept <- counterparty.acceptDLCOffer(
+          LnMessageFactory(DLCOfferTLV).fromHex(offerHex).tlv,
+          None,
+          None,
+          None)
+        acceptPath = writeTmpFile(accept.toMessage.hex)
+        signHex <- exec(port, certPath, "signdlcfromfile", acceptPath.toString)
+        dlcDb <- counterparty.addDLCSigs(
+          LnMessageFactory(DLCSignTLV).fromHex(signHex).tlv)
+      } yield assert(dlcDb.contractIdOpt.isDefined)
     }
   }
 }

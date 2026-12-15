@@ -2736,22 +2736,29 @@ object CliCommand {
 
   case class AcceptDLCOfferFromFile(path: Path, destination: Option[Path])
       extends AcceptDLCCliCommand
+      with CliGrpcCommand
 
   sealed trait SignDLCCliCommand extends AppServerCliCommand
 
   sealed trait AddDLCSigsCliCommand extends AppServerCliCommand
 
-  case class AddDLCSigsFromFile(path: Path) extends AddDLCSigsCliCommand
+  case class AddDLCSigsFromFile(path: Path)
+      extends AddDLCSigsCliCommand
+      with CliGrpcCommand
 
   sealed trait AddDLCSigsAndBroadcastCliCommand extends AddDLCSigsCliCommand
 
   case class AddDLCSigsAndBroadcast(sigs: LnMessage[DLCSignTLV])
       extends AddDLCSigsAndBroadcastCliCommand
+      with CliGrpcCommand
 
   case class AddDLCSigsAndBroadcastFromFile(path: Path)
       extends AddDLCSigsAndBroadcastCliCommand
+      with CliGrpcCommand
 
-  case class CancelDLC(dlcId: Sha256Digest) extends AppServerCliCommand
+  case class CancelDLC(dlcId: Sha256Digest)
+      extends AppServerCliCommand
+      with CliGrpcCommand
 
   case class AddDLCOffer(
       offer: LnMessage[DLCOfferTLV],
@@ -2788,7 +2795,9 @@ object CliCommand {
       extends AppServerCliCommand
       with CliGrpcCommand
 
-  case object GetDLCWalletAccounting extends AppServerCliCommand
+  case object GetDLCWalletAccounting
+      extends AppServerCliCommand
+      with CliGrpcCommand
 
   // Node
   case object GetConnectionCount extends AppServerCliCommand with CliGrpcCommand

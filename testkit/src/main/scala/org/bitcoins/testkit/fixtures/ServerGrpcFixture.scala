@@ -18,6 +18,7 @@ import org.bitcoins.server.grpc.{
   CommonRoutesClient,
   CoreRoutesClient,
   DLCRoutesClient,
+  DLCWalletRoutesClient,
   NodeRoutesClient,
   GrpcClientTls,
   ServerGrpc,
@@ -194,6 +195,17 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
     val build: () => Future[GrpcClientServerFixture[CoreRoutesClient]] =
       () => buildClient(host, CoreRoutesClient.apply, serverPackageF)
     makeDependentFixture[GrpcClientServerFixture[CoreRoutesClient]](
+      build,
+      destroyClientServer)(test)
+  }
+
+  def withDLCWalletRoutesClient(test: OneArgAsyncTest): FutureOutcome = {
+    val host = "localhost"
+    val serverPackageF =
+      buildGrpcServer(FileUtil.tmpDir(), host, rpcPassword = "")(getFreshConfig)
+    val build: () => Future[GrpcClientServerFixture[DLCWalletRoutesClient]] =
+      () => buildClient(host, DLCWalletRoutesClient.apply, serverPackageF)
+    makeDependentFixture[GrpcClientServerFixture[DLCWalletRoutesClient]](
       build,
       destroyClientServer)(test)
   }
