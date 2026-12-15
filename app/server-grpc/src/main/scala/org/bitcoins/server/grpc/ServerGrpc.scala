@@ -112,12 +112,14 @@ class ServerGrpc(
     w <- walletApiF
     walletLoader <- walletLoaderApiF
   } yield new WalletGrpcRoutes(w, walletLoader)
+  private val dlcWalletImplF = walletApiF.map(w => new DLCWalletGrpcRoutes(w))
 
   private val handlerF: Future[HttpRequest => Future[HttpResponse]] = {
     for {
       nodeImpl <- nodeImplF
       dlcImpl <- dlcImplF
       walletImpl <- walletImplF
+      dlcWalletImpl <- dlcWalletImplF
     } yield {
       ServiceHandler.concatOrNotFound(
         CommonRoutesHandler.partial(commonImpl),
@@ -125,7 +127,8 @@ class ServerGrpc(
         ChainRoutesHandler.partial(chainImpl),
         NodeRoutesHandler.partial(nodeImpl),
         DLCRoutesHandler.partial(dlcImpl),
-        WalletRoutesHandler.partial(walletImpl)
+        WalletRoutesHandler.partial(walletImpl),
+        DLCWalletRoutesHandler.partial(dlcWalletImpl)
       )
     }
   }

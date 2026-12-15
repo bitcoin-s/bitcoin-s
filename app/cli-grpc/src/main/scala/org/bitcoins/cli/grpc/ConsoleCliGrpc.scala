@@ -31,6 +31,14 @@ import org.bitcoins.cli.CliCommand.{
   WalletInfo,
   ZipDataDir
 }
+import org.bitcoins.cli.CliCommand.{
+  AcceptDLCOfferFromFile,
+  AddDLCSigsAndBroadcast,
+  AddDLCSigsAndBroadcastFromFile,
+  AddDLCSigsFromFile,
+  CancelDLC,
+  GetDLCWalletAccounting
+}
 import org.bitcoins.cli.{Config, ConsoleCli}
 import org.bitcoins.commons.jsonmodels.BitcoinSServerInfo
 import org.bitcoins.commons.jsonmodels.bitcoind.GetBlockHeaderResult
@@ -73,6 +81,19 @@ import org.bitcoins.commons.rpc.{
   Rescan,
   ServerlessCliCommand
 }
+import org.bitcoins.commons.rpc.{
+  AcceptDLCOffer,
+  AddDLCSigs,
+  BroadcastDLCFundingTx,
+  CreateDLCOffer,
+  ExecuteDLC,
+  ExecuteDLCRefund,
+  GetDLC,
+  GetDLCFundingTx,
+  GetDLCs,
+  SignDLC,
+  SignDLCFromFile
+}
 import org.bitcoins.commons.rpc.CliCommand.NoCommand
 import org.bitcoins.commons.serializers.Picklers
 import org.bitcoins.core.api.dlc.wallet.db.{DLCContactDb, IncomingDLCOfferDb}
@@ -81,6 +102,27 @@ import org.bitcoins.core.number.{Int32, UInt32}
 import org.bitcoins.core.protocol.tlv.DLCOfferTLV
 import org.bitcoins.core.util.NetworkUtil
 import org.bitcoins.crypto.{DoubleSha256DigestBE, Sha256Digest}
+import org.bitcoins.server.grpc.{
+  AcceptDlcOfferFromFileRequest,
+  AcceptDlcOfferRequest,
+  AddDlcSigsRequest,
+  BroadcastDlcFundingTxRequest,
+  CancelDlcRequest,
+  CreateDlcOfferRequest,
+  DLCWalletRoutesClient,
+  DlcAcceptResponse,
+  DlcClosingTxResponse,
+  DlcFromFileRequest,
+  DlcSignResponse,
+  ExecuteDlcRefundRequest,
+  ExecuteDlcRequest,
+  GetDlcFundingTxRequest,
+  GetDlcRequest,
+  GetDlcWalletAccountingRequest,
+  GetDlcsRequest,
+  SignDlcFromFileRequest,
+  SignDlcRequest
+}
 import org.bitcoins.server.grpc.{
   AcceptDlcRequest,
   AnalyzePsbtRequest,
@@ -283,6 +325,7 @@ object ConsoleCliGrpc {
     val nodeClient = NodeRoutesClient(clientSettings)
     val dlcClient = DLCRoutesClient(clientSettings)
     val walletClient = WalletRoutesClient(clientSettings)
+    val dlcWalletClient = DLCWalletRoutesClient(clientSettings)
 
     val responseF = command match {
       case GetVersion =>
@@ -639,6 +682,119 @@ object ConsoleCliGrpc {
                 "redeemScript" -> Str(r.redeemScript)
               ))
           }
+      case GetDLCs =>
+        dlcWalletClient
+          .getDlcs(GetDlcsRequest(contact = None))
+          .map(r => formatJson(r.json))
+      case command: GetDLCs =>
+        dlcWalletClient
+          .getDlcs(GetDlcsRequest(contact = command.contactId.map(addr =>
+            s"${addr.getHostString}:${addr.getPort}")))
+          .map(r => formatJson(r.json))
+      case command: GetDLC =>
+        dlcWalletClient
+          .getDlc(GetDlcRequest(dlcId = command.dlcId.hex))
+          .map(r => r.json.map(formatJson).getOrElse("null"))
+      case command: CancelDLC =>
+        dlcWalletClient
+          .cancelDlc(CancelDlcRequest(dlcId = command.dlcId.hex))
+          .map(_ => "Success")
+      case command: CreateDLCOffer =>
+        dlcWalletClient
+          .createDlcOffer(
+            CreateDlcOfferRequest(
+              contractInfoHex = command.contractInfoTLV.hex,
+              collateralSats = command.collateral.toLong,
+              feeRateSatsPerVbyte =
+                command.feeRateOpt.map(_.toSatsPerVByte.toLong),
+              locktime = command.locktimeOpt.map(_.toLong),
+              refundLocktime = command.refundLocktime.toLong,
+              externalPayoutAddress =
+                command.externalPayoutAddressOpt.map(_.toString),
+              externalChangeAddress =
+                command.externalChangeAddressOpt.map(_.toString),
+              peerAddress = command.peerAddressOpt.map(addr =>
+                s"${addr.getHostString}:${addr.getPort}")
+            ))
+          .map(_.offerHex)
+      case command: AcceptDLCOffer =>
+        dlcWalletClient
+          .acceptDlcOffer(
+            AcceptDlcOfferRequest(
+              offerHex = command.offer.hex,
+              peerAddress = command.peerAddress.map(addr =>
+                s"${addr.getHostString}:${addr.getPort}"),
+              externalPayoutAddress =
+                command.externalPayoutAddressOpt.map(_.toString),
+              externalChangeAddress =
+                command.externalChangeAddressOpt.map(_.toString)
+            ))
+          .map(formatAccept)
+      case command: AcceptDLCOfferFromFile =>
+        dlcWalletClient
+          .acceptDlcOfferFromFile(
+            AcceptDlcOfferFromFileRequest(
+              path = command.path.toString,
+              destination = command.destination.map(_.toString),
+              externalPayoutAddress = None,
+              externalChangeAddress = None
+            ))
+          .map(formatAccept)
+      case command: SignDLC =>
+        dlcWalletClient
+          .signDlc(SignDlcRequest(acceptHex = command.accept.hex))
+          .map(formatSign)
+      case command: SignDLCFromFile =>
+        dlcWalletClient
+          .signDlcFromFile(
+            SignDlcFromFileRequest(path = command.path.toString,
+                                   destination =
+                                     command.destination.map(_.toString)))
+          .map(formatSign)
+      case command: AddDLCSigs =>
+        dlcWalletClient
+          .addDlcSigs(AddDlcSigsRequest(signHex = command.sigs.hex))
+          .map(r => s"Successfully added sigs to DLC ${r.contractId}")
+      case command: AddDLCSigsFromFile =>
+        dlcWalletClient
+          .addDlcSigsFromFile(DlcFromFileRequest(path = command.path.toString))
+          .map(r => s"Successfully added sigs to DLC ${r.contractId}")
+      case command: AddDLCSigsAndBroadcast =>
+        dlcWalletClient
+          .addDlcSigsAndBroadcast(AddDlcSigsRequest(signHex = command.sigs.hex))
+          .map(_.txid)
+      case command: AddDLCSigsAndBroadcastFromFile =>
+        dlcWalletClient
+          .addDlcSigsAndBroadcastFromFile(
+            DlcFromFileRequest(path = command.path.toString))
+          .map(_.txid)
+      case command: GetDLCFundingTx =>
+        dlcWalletClient
+          .getDlcFundingTx(
+            GetDlcFundingTxRequest(contractId = command.contractId.toHex))
+          .map(_.txHex)
+      case command: BroadcastDLCFundingTx =>
+        dlcWalletClient
+          .broadcastDlcFundingTx(
+            BroadcastDlcFundingTxRequest(contractId = command.contractId.toHex))
+          .map(_.txid)
+      case command: ExecuteDLC =>
+        dlcWalletClient
+          .executeDlc(
+            ExecuteDlcRequest(contractId = command.contractId.toHex,
+                              oracleSigs = command.oracleSigs.map(_.hex),
+                              noBroadcast = command.noBroadcast))
+          .map(formatClosingTx)
+      case command: ExecuteDLCRefund =>
+        dlcWalletClient
+          .executeDlcRefund(
+            ExecuteDlcRefundRequest(contractId = command.contractId.toHex,
+                                    noBroadcast = command.noBroadcast))
+          .map(formatClosingTx)
+      case GetDLCWalletAccounting =>
+        dlcWalletClient
+          .getDlcWalletAccounting(GetDlcWalletAccountingRequest())
+          .map(r => formatJson(r.json))
       case NoCommand =>
         Future.failed(
           new IllegalArgumentException("You need to provide a command!"))
@@ -652,6 +808,7 @@ object ConsoleCliGrpc {
       case Success(result) =>
         for {
           _ <- commonClient.close()
+          _ <- dlcWalletClient.close()
           _ <- coreClient.close()
           _ <- chainClient.close()
           _ <- nodeClient.close()
@@ -661,6 +818,7 @@ object ConsoleCliGrpc {
       case Failure(err) =>
         for {
           _ <- commonClient.close()
+          _ <- dlcWalletClient.close()
           _ <- coreClient.close()
           _ <- chainClient.close()
           _ <- nodeClient.close()
@@ -774,7 +932,28 @@ object ConsoleCliGrpc {
 
   /** Renders the JSON a decode RPC returns like the HTTP cli renders it */
   private def formatJson(response: JsonResponse): String =
-    jsValueToString(ujson.read(response.json))
+    formatJson(response.json)
+
+  /** Renders JSON the server returns like the HTTP cli renders it */
+  private def formatJson(json: String): String =
+    jsValueToString(ujson.read(json))
+
+  /** What the HTTP server returns for a message it may have written to a file
+    */
+  private def formatWritten(hex: String, writtenTo: Option[String]): String =
+    writtenTo.map(path => s"Written to $path").getOrElse(hex)
+
+  private def formatAccept(response: DlcAcceptResponse): String =
+    formatWritten(response.acceptHex, response.writtenTo)
+
+  private def formatSign(response: DlcSignResponse): String =
+    formatWritten(response.signHex, response.writtenTo)
+
+  /** The HTTP server returns the transaction when it wasn't broadcast and its
+    * txid when it was
+    */
+  private def formatClosingTx(response: DlcClosingTxResponse): String =
+    response.txHex.getOrElse(response.txid)
 
   /** Builds the JSON the HTTP server returns for analyzepsbt */
   private def formatAnalyzePsbt(response: AnalyzePsbtResponse): String = {
