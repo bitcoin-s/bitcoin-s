@@ -1,7 +1,6 @@
 ---
-id: version-v0.4-fee-provider
+id: fee-provider
 title: Fee Provider
-original_id: fee-provider
 ---
 
 # Fee Provider

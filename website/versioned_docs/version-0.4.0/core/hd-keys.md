@@ -1,7 +1,6 @@
 ---
-id: version-v0.4-hd-keys
+id: hd-keys
 title: HD Key Generation
-original_id: hd-keys
 ---
 
 In modern Bitcoin wallets, users only need to write down

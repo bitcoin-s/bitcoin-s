@@ -1,7 +1,6 @@
 ---
-id: version-0.2.0-cli
+id: cli
 title: bitcoin-s cli
-original_id: cli
 ---
 
 

@@ -1,7 +1,6 @@
 ---
-id: version-1.9.12-tor
+id: tor
 title: Setting up Tor with Light Client
-original_id: tor
 ---
 
 Bitcoin-s node can connect to the p2p network over Tor.

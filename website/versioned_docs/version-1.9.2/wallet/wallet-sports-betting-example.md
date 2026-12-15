@@ -1,7 +1,6 @@
 ---
-id: version-1.9.2-wallet-sports-betting-example
+id: wallet-sports-betting-example
 title: Wallet Sports Betting Example
-original_id: wallet-sports-betting-example
 ---
 
 This is a developer example to show to how build a

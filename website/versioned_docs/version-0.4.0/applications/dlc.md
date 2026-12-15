@@ -1,7 +1,6 @@
 ---
-id: version-v0.4-dlc
+id: dlc
 title: Executing A DLC with Bitcoin-S
-original_id: dlc
 ---
 
 ## Executing A Discreet Log Contract (DLC)

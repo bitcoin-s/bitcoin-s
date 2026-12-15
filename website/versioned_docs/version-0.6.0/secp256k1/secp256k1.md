@@ -1,7 +1,6 @@
 ---
-id: version-0.6.0-secp256k1
+id: secp256k1
 title: Secp256k1
-original_id: secp256k1
 ---
 
 [Libsecp256k1](https://github.com/bitcoin-core/secp256k1) is used to preform cryptographic operations on the secp256k1 curve.

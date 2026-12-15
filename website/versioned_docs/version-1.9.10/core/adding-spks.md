@@ -1,7 +1,6 @@
 ---
-id: version-1.9.10-adding-spks
+id: adding-spks
 title: Adding New Script Types
-original_id: adding-spks
 ---
 
 

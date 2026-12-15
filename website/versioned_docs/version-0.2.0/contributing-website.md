@@ -1,7 +1,6 @@
 ---
-id: version-0.2.0-contributing-website
+id: contributing-website
 title: Contributing to the website
-original_id: contributing-website
 ---
 
 This website is built using [Docusaurus](https://docusaurus.io/).

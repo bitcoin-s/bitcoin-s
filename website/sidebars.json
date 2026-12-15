@@ -88,9 +88,6 @@
       "oracle/oracle-price-example",
       "oracle/oracle-sports-betting-example"
     ],
-    "Oracle Explorer Client": [
-      "oracle-explorer-client/oracle-explorer-client"
-    ],
     "Contributing": [
       "contributing",
       "contributing-website"

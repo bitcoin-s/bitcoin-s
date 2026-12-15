@@ -1,7 +1,6 @@
 ---
-id: version-0.5.0-build-oracle-server
+id: build-oracle-server
 title: Building the Oracle Server
-original_id: build-oracle-server
 ---
 
 The Oracle Server is a DLC Oracle with functionality for creating events and attesting to them.

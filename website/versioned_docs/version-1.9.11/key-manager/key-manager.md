@@ -1,7 +1,6 @@
 ---
-id: version-1.9.11-key-manager
+id: key-manager
 title: Key Manager
-original_id: key-manager
 ---
 
 

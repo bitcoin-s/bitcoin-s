@@ -1,7 +1,6 @@
 ---
-id: version-0.5.0-oracle-election-example
+id: oracle-election-example
 title: Election Example
-original_id: oracle-election-example
 ---
 
 ## Requirements for example

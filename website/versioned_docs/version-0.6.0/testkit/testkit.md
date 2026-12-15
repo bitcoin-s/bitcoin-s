@@ -1,7 +1,6 @@
 ---
-id: version-0.6.0-testkit
+id: testkit
 title: Testkit
-original_id: testkit
 ---
 
 ## Philosophy of Testkit

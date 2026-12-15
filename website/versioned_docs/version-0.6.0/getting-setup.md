@@ -1,7 +1,6 @@
 ---
-id: version-0.6.0-getting-setup
+id: getting-setup
 title: Getting Bitcoin-S installed on your machine
-original_id: getting-setup
 ---
 
 > This documentation is intended for setting up development of bitcoin-s.

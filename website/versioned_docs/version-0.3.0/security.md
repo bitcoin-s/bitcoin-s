@@ -1,7 +1,6 @@
 ---
-id: version-0.3.0-security
+id: security
 title: Security
-original_id: security
 ---
 
 The Bitcoin-S developers take security very seriously. This library has

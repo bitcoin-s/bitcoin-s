@@ -1,7 +1,6 @@
 ---
-id: version-1.9.1-web-ui
+id: web-ui
 title: Application server and Web UI
-original_id: web-ui
 ---
 
 ## Application server and Web UI

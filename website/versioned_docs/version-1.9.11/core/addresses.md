@@ -1,7 +1,6 @@
 ---
-id: version-1.9.11-addresses
+id: addresses
 title: Generating Addresses
-original_id: addresses
 ---
 
 Almost all Bitcoin applications need to generate addresses

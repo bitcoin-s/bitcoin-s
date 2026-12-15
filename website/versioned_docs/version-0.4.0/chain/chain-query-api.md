@@ -1,7 +1,6 @@
 ---
-id: version-v0.4-chain-query-api
+id: chain-query-api
 title: Chain Query API
-original_id: chain-query-api
 ---
 
 

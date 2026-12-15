@@ -1,7 +1,6 @@
 ---
-id: version-1.9.3-txbuilder
+id: txbuilder
 title: TxBuilder Example
-original_id: txbuilder
 ---
 
 Bitcoin-S features a transaction building API that allows you to construct and sign Bitcoin transactions. Here's an example of how to use it

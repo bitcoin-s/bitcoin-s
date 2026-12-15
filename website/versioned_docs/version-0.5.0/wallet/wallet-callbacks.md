@@ -1,7 +1,6 @@
 ---
 title: Wallet Callbacks
-id: version-0.5.0-wallet-callbacks
-original_id: wallet-callbacks
+id: wallet-callbacks
 ---
 
 #### Callbacks

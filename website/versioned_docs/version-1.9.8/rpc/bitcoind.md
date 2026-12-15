@@ -1,7 +1,6 @@
 ---
-id: version-1.9.8-rpc-bitcoind
+id: rpc-bitcoind
 title: bitcoind/Bitcoin Core
-original_id: rpc-bitcoind
 ---
 
 ## Downloading bitcoind

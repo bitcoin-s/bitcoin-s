@@ -1,0 +1,104 @@
+@import url("https://fonts.googleapis.com/css?family=Montserrat:500&display=swap");
+
+/* bitcoin-s teal, #1f7a8c, and its shades */
+:root {
+  --ifm-color-primary: #1f7a8c;
+  --ifm-color-primary-dark: #1c6e7e;
+  --ifm-color-primary-darker: #1a6877;
+  --ifm-color-primary-darkest: #165562;
+  --ifm-color-primary-light: #22869a;
+  --ifm-color-primary-lighter: #248ca1;
+  --ifm-color-primary-lightest: #289fb6;
+  --ifm-heading-font-family: "Montserrat", sans-serif;
+  --ifm-heading-font-weight: 500;
+  --ifm-code-font-size: 95%;
+}
+
+[data-theme="dark"] {
+  --ifm-color-primary: #4fb3c7;
+  --ifm-color-primary-dark: #3da9be;
+  --ifm-color-primary-darker: #39a0b4;
+  --ifm-color-primary-darkest: #2f8494;
+  --ifm-color-primary-light: #64bccd;
+  --ifm-color-primary-lighter: #6ec0d0;
+  --ifm-color-primary-lightest: #8dcdda;
+}
+
+/* home page */
+.hero--bitcoins {
+  background: #1f7a8c;
+  color: #f9f9f9;
+  padding: 3rem 1rem;
+  text-align: center;
+}
+
+.hero__logo {
+  max-width: 400px;
+  width: 80%;
+  margin-bottom: 1rem;
+}
+
+.hero--bitcoins .hero__title {
+  font-size: 2rem;
+  margin-bottom: 1.5rem;
+}
+
+.feature {
+  text-align: center;
+  margin-bottom: 2rem;
+}
+
+.feature__image {
+  height: 150px;
+  margin-bottom: 1rem;
+}
+
+.split {
+  padding: 3rem 0;
+}
+
+.split--shaded {
+  background: var(--ifm-color-emphasis-100);
+}
+
+.split__image img {
+  max-height: 250px;
+  width: 100%;
+}
+
+.logos {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 2rem;
+  margin: 2rem 0;
+}
+
+.logos img {
+  max-height: 80px;
+  max-width: 200px;
+}
+
+/* help and users pages */
+.help__image {
+  display: block;
+  max-height: 200px;
+  margin: 1em auto;
+}
+
+.user {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 15em;
+  text-align: center;
+}
+
+.showcaseSection p {
+  text-align: justify;
+}
+
+.showcaseSection .user p {
+  text-align: center;
+}

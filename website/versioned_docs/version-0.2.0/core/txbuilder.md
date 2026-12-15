@@ -1,7 +1,6 @@
 ---
-id: version-0.2.0-txbuilder
+id: txbuilder
 title: TxBuilder example
-original_id: txbuilder
 ---
 
 Bitcoin-S features a transaction buidlder that constructs and signs Bitcoin

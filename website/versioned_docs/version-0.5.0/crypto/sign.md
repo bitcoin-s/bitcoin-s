@@ -1,7 +1,6 @@
 ---
-id: version-0.5.0-sign
+id: sign
 title: Sign API
-original_id: sign
 ---
 
 ### The [`Sign` API](/api/org/bitcoins/crypto/Sign)

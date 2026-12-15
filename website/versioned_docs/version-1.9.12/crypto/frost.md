@@ -1,7 +1,6 @@
 ---
-id: version-1.9.12-frost
+id: frost
 title: FROST
-original_id: frost
 ---
 
 Bitcoin-S now has support for [FROST](https://eprint.iacr.org/2020/852) (Flexible Round-Optimized Schnorr Threshold Signatures).

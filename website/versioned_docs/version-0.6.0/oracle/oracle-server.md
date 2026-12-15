@@ -1,7 +1,6 @@
 ---
-id: version-0.6.0-oracle-server
+id: oracle-server
 title: Oracle Server
-original_id: oracle-server
 ---
 
 The Oracle Server is a DLC Oracle with functionality for creating events and attesting to them.

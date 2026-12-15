@@ -1,7 +1,6 @@
 ---
 title: Wallet Sync
-id: version-0.5.0-wallet-sync
-original_id: wallet-sync
+id: wallet-sync
 ---
 
 ## High level wallet state

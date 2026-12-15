@@ -29,6 +29,13 @@ jobs:
           cache: 'sbt'
       - name: Install sbt
         uses: sbt/setup-sbt@v1
+      # docs/publishWebsite builds website/ with Docusaurus 3, which needs Node 20+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'yarn'
+          cache-dependency-path: website/yarn.lock
       - uses: olafurpg/setup-gpg@v3
       - run: sbt ci-release docs/publishWebsite
         env:

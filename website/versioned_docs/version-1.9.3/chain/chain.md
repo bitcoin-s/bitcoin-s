@@ -1,7 +1,6 @@
 ---
 title: Blockchain Verification
-id: version-1.9.3-chain
-original_id: chain
+id: chain
 ---
 
 Bitcoin-S comes bundled with a rudimentary blockchain verification

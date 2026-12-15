@@ -1,7 +1,6 @@
 ---
-id: version-1.9.2-oracle-sports-betting-example
+id: oracle-sports-betting-example
 title: Sports Betting Example
-original_id: oracle-sports-betting-example
 ---
 
 ## Requirements for example

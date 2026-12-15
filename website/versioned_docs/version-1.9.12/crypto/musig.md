@@ -1,7 +1,6 @@
 ---
-id: version-1.9.12-musig
+id: musig
 title: MuSig
-original_id: musig
 ---
 
 Bitcoin-S now has support for [MuSig](https://github.com/jonasnick/bips/blob/musig2/bip-musig2.mediawiki).

@@ -1,7 +1,6 @@
 ---
-id: version-0.5.0-psbts
+id: psbts
 title: Partially Signed Bitcoin Transactions
-original_id: psbts
 ---
 Creating unsigned or partially signed transactions to be passed 
 around to other signers can be a useful for many applications.

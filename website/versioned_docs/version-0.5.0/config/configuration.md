@@ -1,7 +1,6 @@
 ---
-id: version-0.5.0-configuration
+id: configuration
 title: Application Configuration
-original_id: configuration
 ---
 
 Bitcoin-S uses [HOCON](https://github.com/lightbend/config/blob/master/HOCON.md)

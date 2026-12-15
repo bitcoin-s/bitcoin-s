@@ -75,10 +75,8 @@ libsecp256k1.pc
 # Docusaurs
 website/translated_docs
 website/build/
-website/yarn.lock
 website/node_modules
-website/i18n/*
-!website/i18n/en.json
+website/.docusaurus/
 website/static/api
 
 #bloop 

@@ -1,7 +1,6 @@
 ---
-id: version-0.4.0-getting-setup
+id: getting-setup
 title: Getting Bitcoin-S installed on your machine
-original_id: getting-setup
 ---
 
 ## Getting Setup With Bitcoin-S

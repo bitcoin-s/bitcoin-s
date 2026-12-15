@@ -1,7 +1,6 @@
 ---
 title: Wallet RPC Examples
-id: version-1.9.11-wallet-rpc
-original_id: wallet-rpc
+id: wallet-rpc
 ---
 
 ### `getreservedutxos`
