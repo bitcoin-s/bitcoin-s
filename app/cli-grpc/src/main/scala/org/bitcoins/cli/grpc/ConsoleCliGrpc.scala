@@ -182,8 +182,8 @@ object ConsoleCliGrpc {
       case (None, false) => Right(GrpcClientTls.TrustCert(defaultTlsCertPath))
     }
 
-  def exec(args: Vector[String])(implicit
-      system: ActorSystem): Future[String] = {
+  def exec(
+      args: Vector[String])(implicit system: ActorSystem): Future[String] = {
     val normalized = normalizeArgs(args)
     OParser.parse(parser, normalized, Config.empty) match {
       case None =>
@@ -375,16 +375,15 @@ object ConsoleCliGrpc {
           .map(r => jsValueToString(Str(r.address)))
       case command: AcceptDLC =>
         dlcClient
-          .acceptDlc(
-            AcceptDlcRequest(
-              offer = command.offer.hex,
-              peerAddr =
-                s"${command.peerAddr.getHostString}:${command.peerAddr.getPort}",
-              externalPayoutAddress =
-                command.externalPayoutAddressOpt.map(_.toString),
-              externalChangeAddress =
-                command.externalChangeAddressOpt.map(_.toString)
-            ))
+          .acceptDlc(AcceptDlcRequest(
+            offer = command.offer.hex,
+            peerAddr =
+              s"${command.peerAddr.getHostString}:${command.peerAddr.getPort}",
+            externalPayoutAddress =
+              command.externalPayoutAddressOpt.map(_.toString),
+            externalChangeAddress =
+              command.externalChangeAddressOpt.map(_.toString)
+          ))
           .map(_.acceptHex)
       case command: CreateContractInfo =>
         dlcClient
