@@ -1,7 +1,6 @@
 ---
-id: version-1.9.12-server-key-manager
+id: server-key-manager
 title: Server Key Manager
-original_id: server-key-manager
 ---
 
 The [Application Server](../applications/server.md) supports a Neutrino node and wallet. For its wallet, it uses

@@ -1,7 +1,6 @@
 ---
-id: version-1.9.12-backups
+id: backups
 title: Wallet Backups
-original_id: backups
 ---
 
 Currently, the primary to back up the Bitcoin-S wallet now is through creating a `zip`

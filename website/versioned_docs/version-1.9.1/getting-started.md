@@ -1,7 +1,6 @@
 ---
-id: version-1.9.1-getting-started
+id: getting-started
 title: Intro and Getting Started
-original_id: getting-started
 ---
 
 ## Philosophy

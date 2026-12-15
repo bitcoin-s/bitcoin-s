@@ -1,7 +1,6 @@
 ---
-id: version-v0.4-rpc-eclair
+id: rpc-eclair
 title: Eclair
-original_id: rpc-eclair
 ---
 
 This is a RPC client for [Eclair](https://github.com/acinq/eclair). It assumes that a bitcoind instance is running.

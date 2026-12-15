@@ -1,5 +1,6 @@
 ---
-id: node-api title: Node API
+id: node-api
+title: Node API
 ---
 
 ```scala mdoc:invisible

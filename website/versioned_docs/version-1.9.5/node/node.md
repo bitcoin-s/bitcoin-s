@@ -1,7 +1,6 @@
 ---
-id: version-1.9.5-node
+id: node
 title: Light Client
-original_id: node
 ---
 
 Bitcoin-s has node module that allows you to connect to the p2p network.

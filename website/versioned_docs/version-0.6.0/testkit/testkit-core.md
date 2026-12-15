@@ -1,7 +1,6 @@
 ---
-id: version-0.6.0-testkit-core
+id: testkit-core
 title: Testkit Core
-original_id: testkit-core
 ---
 
 `testkit-core` is a new module that is introduced in the bitcoin-s 0.6 release.

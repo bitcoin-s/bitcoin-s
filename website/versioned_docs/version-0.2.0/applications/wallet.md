@@ -1,7 +1,6 @@
 ---
 title: Wallet
-id: version-0.2.0-wallet
-original_id: wallet
+id: wallet
 ---
 
 Bitcoin-S comes bundled with a rudimentary Bitcoin wallet. This wallet

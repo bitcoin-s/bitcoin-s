@@ -3,7 +3,9 @@ id: contributing-website
 title: Contributing to the website
 ---
 
-This website is built using [Docusaurus](https://docusaurus.io/).
+This website is built using [Docusaurus 3](https://docusaurus.io/). The docs in `docs/` are
+compiled by [mdoc](https://scalameta.org/mdoc/) into `bitcoin-s-docs/target/mdoc`, which
+Docusaurus reads them from.
 
 For simple changes to the documentation, click on the `Edit` button at the top
 of each page and submit those changes directly on GitHub.
@@ -33,31 +35,31 @@ or in the "API reference" link in the footer.
 
 For running the website locally, you'll need:
 
-- `yarn` (https://yarnpkg.com/lang/en/docs/install-ci/)
+- Node.js 20 or newer (https://nodejs.org/)
+- `yarn` 1.x (https://classic.yarnpkg.com/en/docs/install)
 - `sbt` (https://www.scala-sbt.org/1.x/docs/Setup.html)
 
 > In case you want to contribute substantial structural changes to the website,
 > we suggest to read
-> [Docusaurus' documentation](https://docusaurus.io/docs/en/installation.html)
+> [Docusaurus' documentation](https://docusaurus.io/docs)
 > first.
 
-You can now build and launch the website using
-these commands:
+First compile the docs with mdoc, watching them for changes:
+
+```bash
+$ sbt "docs/mdoc --watch"
+```
+
+The above command compiles our Mdoc Markdown files every time you change
+them, and puts them in the correct directory for Docusaurus to find them.
+
+Then, in a separate shell, launch the website:
 
 ```sh
 cd website
 yarn install # only the first time, to install the dependencies
 yarn start
 ```
-
-In a separate shell:
-
-```bash
-$ bloop run docs -- --watch
-```
-
-The above commands compiles our Mdoc Markdown files every time you change
-them, and puts them in the correct directory for Docusaurus to find them.
 
 Now visit http://localhost:3000/ and you should see a local version of
 the website.
@@ -76,8 +78,10 @@ the `id` specified in the page metadata (see the existing pages for an example).
 You can create a new version of the site by running this in the `website/` directory.
 
 ```bashrc
-yarn run version [MY-VERSION-HERE]
+yarn run docs:version [MY-VERSION-HERE]
 ```
+
+This copies the docs compiled by mdoc, so run `sbt docs/mdoc` first.
 
 You also need to manually run 
 ```bashrc
@@ -95,8 +99,12 @@ This command first generates Scaladocs, then invokes
 `docs/docusaurusPublishGhPages`, which in turn compile our mdoc
 files, build the site and push them to GH pages.
 
-Before running those commands, you might have to change a few constants in
-`siteConfig.js`. These are specifed in the comments of that file.
+The site's configuration, such as its URL and the GitHub repository it's
+published to, is in `website/docusaurus.config.js`.
+
+To check that the site builds without publishing it, run `yarn build` in
+`website/` after `sbt docs/mdoc`. CI does the same on pull requests that change
+the docs or the website.
 
 ### CI
 

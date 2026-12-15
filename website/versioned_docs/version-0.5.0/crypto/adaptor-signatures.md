@@ -1,7 +1,6 @@
 ---
-id: version-0.5.0-adaptor-signatures
+id: adaptor-signatures
 title: Adaptor Signatures
-original_id: adaptor-signatures
 ---
 
 Bitcoin-S now has support for an old experimental version of [ECDSA Adaptor Signatures](https://github.com/jonasnick/secp256k1/pull/14). This old version will soon be replaced by a newer version which is [being specified](https://github.com/discreetlogcontracts/dlcspecs/blob/03bf7095c2016e1ce9c9fb612920872d4456f179/ECDSA-adaptor.md) but in the meantime, bitcoin-s' version can still be used to experiment with applications of ECDSA adaptor signatures as it has a similar interface.

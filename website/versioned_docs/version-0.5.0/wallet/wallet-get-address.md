@@ -1,7 +1,6 @@
 ---
 title: Wallet Get Address APIs
-id: version-0.5.0-wallet-get-address
-original_id: wallet-get-address
+id: wallet-get-address
 ---
 
 The Bitcoin-S wallet has a few different functions for getting a wallet address

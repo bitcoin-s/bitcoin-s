@@ -1,7 +1,6 @@
 ---
-id: version-1.8.0-tor
+id: tor
 title: Tor Setup
-original_id: tor
 ---
 
 It is possible to run Bitcoin-S through tor.

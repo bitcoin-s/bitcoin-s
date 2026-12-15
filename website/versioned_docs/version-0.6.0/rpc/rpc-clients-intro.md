@@ -1,7 +1,6 @@
 ---
-id: version-0.6.0-rpc-clients-intro
+id: rpc-clients-intro
 title: Introduction
-original_id: rpc-clients-intro
 ---
 
 When working with Bitcoin applications, a common task to

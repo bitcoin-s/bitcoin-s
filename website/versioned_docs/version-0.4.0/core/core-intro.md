@@ -1,7 +1,6 @@
 ---
-id: version-v0.4-core-intro
+id: core-intro
 title: Core Module
-original_id: core-intro
 ---
 
 The `core` module is the core (duh!) functionality of Bitcoin-S. The goal is to provide basic

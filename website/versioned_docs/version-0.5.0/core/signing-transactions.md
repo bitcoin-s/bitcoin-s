@@ -1,7 +1,6 @@
 ---
-id: version-0.5.0-spending-info
+id: spending-info
 title: Signing Transactions
-original_id: spending-info
 ---
 
 # Signing Transactions in Bitcoin-S

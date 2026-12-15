@@ -1,7 +1,6 @@
 ---
 title: Wallet
-id: version-1.9.9-wallet
-original_id: wallet
+id: wallet
 ---
 
 ## Bitcoin-s wallet

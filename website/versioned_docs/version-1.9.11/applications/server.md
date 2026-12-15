@@ -1,7 +1,6 @@
 ---
-id: version-1.9.11-server
+id: server
 title: Application Server
-original_id: server
 ---
 
 

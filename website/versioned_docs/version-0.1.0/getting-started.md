@@ -1,7 +1,6 @@
 ---
-id: version-0.1.0-getting-started
+id: getting-started
 title: Add Bitcoin-S to your project
-original_id: getting-started
 ---
 
 ## REPL

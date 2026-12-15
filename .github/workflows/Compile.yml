@@ -31,3 +31,17 @@ jobs:
         uses: sbt/setup-sbt@v1
       - name: Compile and Check Formatting
         run: sbt Test/compile scalafmtCheckAll cryptoTestJVM/test coreTestJVM/test appServer/universal:packageBin oracleServer/universal:packageBin cli/universal:packageBin docs/mdoc
+      # build the Docusaurus site from the docs mdoc just compiled, so a
+      # broken website is caught here rather than when the release publishes it
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'yarn'
+          cache-dependency-path: website/yarn.lock
+      - name: Install website dependencies
+        working-directory: website
+        run: yarn install --frozen-lockfile
+      - name: Build website
+        working-directory: website
+        run: yarn build

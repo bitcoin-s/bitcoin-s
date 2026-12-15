@@ -1,7 +1,6 @@
 ---
-id: version-v0.4-node-api
+id: node-api
 title: Node API
-original_id: node-api
 ---
 
 

@@ -1,7 +1,6 @@
 ---
-id: version-1.9.2-dlc
+id: dlc
 title: Discreet Log Contract Data Structures
-original_id: dlc
 ---
 
 Bitcoin-S now has support for the basic data structures and algorithms involved in the setup and execution of Discreet Log Contracts (DLCs) in the package `org.bitcoins.core.protocol.dlc` as well as basic TLV format and LN Message format support at `org.bitcoins.core.protocol.tlv` which can be useful for many off-chain protocols including DLCs and Lightning.

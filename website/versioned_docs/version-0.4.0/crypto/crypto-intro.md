@@ -1,7 +1,6 @@
 ---
-id: version-v0.4-crypto-intro
+id: crypto-intro
 title: Crypto Module
-original_id: crypto-intro
 ---
 
 The `crypto` module contains the base cryptographic functionality for Bitcoin-s. Specifically, this includes the fundamental cryptographic data structures and functions such as keys, hashing encryption and signing. This module does not include secondary cryptographic types and functions such as those pertaining to BIP 32 or 39, nor does it include signature code specific to Bitcoin transactions. For all of these things, see the [core module](../core/core-intro.md). It is very important to keep this code well tested, and we also try to minimize the dependencies of this module.

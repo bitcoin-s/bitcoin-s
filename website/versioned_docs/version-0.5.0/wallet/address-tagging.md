@@ -1,7 +1,6 @@
 ---
-id: version-0.5.0-address-tagging
+id: address-tagging
 title: Address and UTXO tagging
-original_id: address-tagging
 ---
 
 

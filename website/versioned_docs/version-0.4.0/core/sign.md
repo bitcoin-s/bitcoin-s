@@ -1,7 +1,6 @@
 ---
-id: version-v0.4-sign
+id: sign
 title: Sign API
-original_id: sign
 ---
 
 ### The [`Sign` API](org/bitcoins/core/crypto/Sign.scala)

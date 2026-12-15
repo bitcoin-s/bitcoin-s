@@ -1,7 +1,6 @@
 ---
-id: version-0.5.0-bips
+id: bips
 title: Supported BIPs
-original_id: bips
 ---
 
 - [BIP 13](https://github.com/bitcoin/bips/blob/master/bip-0013.mediawiki) - Address Format for pay-to-script-hash

@@ -1,7 +1,6 @@
 ---
-id: version-1.9.2-wallet-election-example
+id: wallet-election-example
 title: Wallet Election Example
-original_id: wallet-election-example
 ---
 
 This is a developer example to show to how build a

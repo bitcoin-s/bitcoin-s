@@ -1,7 +1,6 @@
 ---
 title: Syncing Blockfilters
-id: version-v0.4-filter-sync
-original_id: filter-sync
+id: filter-sync
 ---
 
 The `chain` module has the ability to store [BIP157](https://github.com/bitcoin/bips/blob/master/bip-0157.mediawiki) block filters locally. Generally these filters are useful

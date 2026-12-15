@@ -1,7 +1,6 @@
 ---
-id: version-v0.4-key-manager
+id: key-manager
 title: Key Manager
-original_id: key-manager
 ---
 
 

@@ -1,7 +1,6 @@
 ---
-id: version-0.5.0-server-systemd
+id: server-systemd
 title: Systemd installation
-original_id: server-systemd
 ---
 
 ### Installation

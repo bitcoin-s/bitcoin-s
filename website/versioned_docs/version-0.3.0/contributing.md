@@ -1,7 +1,6 @@
 ---
-id: version-0.3.0-contributing
+id: contributing
 title: Contributing
-original_id: contributing
 ---
 
 Bitcoin-S is an open source project where anyone is welcome to contribute. All contributions are encouraged and appreciated, whether that is code, testing, documentation or something else entirely.

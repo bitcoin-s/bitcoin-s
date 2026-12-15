@@ -1,23 +1,23 @@
 {
-  "version-0.1.0-docs": {
+  "docs": {
     "Getting started": [
-      "version-0.1.0-getting-started"
+      "getting-started"
     ],
     "Core module": [
-      "version-0.1.0-core/core-intro",
-      "version-0.1.0-core/txbuilder"
+      "core/core-intro",
+      "core/txbuilder"
     ],
     "RPC clients": [
-      "version-0.1.0-rpc/rpc-clients-intro",
-      "version-0.1.0-rpc/rpc-eclair",
-      "version-0.1.0-rpc/rpc-bitcoind"
+      "rpc/rpc-clients-intro",
+      "rpc/rpc-eclair",
+      "rpc/rpc-bitcoind"
     ],
     "Contributing": [
-      "version-0.1.0-contributing",
-      "version-0.1.0-contributing-website"
+      "contributing",
+      "contributing-website"
     ],
     "Security": [
-      "version-0.1.0-security"
+      "security"
     ]
   }
 }

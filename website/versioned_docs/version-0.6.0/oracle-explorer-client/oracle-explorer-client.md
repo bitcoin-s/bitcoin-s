@@ -1,7 +1,6 @@
 ---
-id: version-0.6.0-oracle-explorer-client
+id: oracle-explorer-client
 title: Oracle Explorer Client
-original_id: oracle-explorer-client
 ---
 
 [Suredbits offers a tool called an Oracle Explorer](https://oracle.suredbits.com) for oracles to post their

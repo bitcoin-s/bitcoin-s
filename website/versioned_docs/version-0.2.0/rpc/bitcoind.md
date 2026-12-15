@@ -1,7 +1,6 @@
 ---
-id: version-0.2.0-rpc-bitcoind
+id: rpc-bitcoind
 title: bitcoind/Bitcoin Core
-original_id: rpc-bitcoind
 ---
 
 > Note: `bitcoin-s-bitcoind-rpc` requires you to have `bitcoind` (Bitcoin Core daemon) installed. Grab this at [bitcoincore.org](https://bitcoincore.org/en/download/)

@@ -1,7 +1,6 @@
 ---
-id: version-1.8.0-oracle-price-example
+id: oracle-price-example
 title: Price Example
-original_id: oracle-price-example
 ---
 
 ## Requirements for example

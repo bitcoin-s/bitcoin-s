@@ -1,7 +1,6 @@
 ---
-id: version-0.6.0-adaptor-signatures
+id: adaptor-signatures
 title: Adaptor Signatures
-original_id: adaptor-signatures
 ---
 
 Bitcoin-S now has support for [ECDSA Adaptor Signatures](https://github.com/discreetlogcontracts/dlcspecs/blob/03bf7095c2016e1ce9c9fb612920872d4456f179/ECDSA-adaptor.md).

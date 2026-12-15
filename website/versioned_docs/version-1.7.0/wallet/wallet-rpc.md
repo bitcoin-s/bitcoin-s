@@ -1,7 +1,6 @@
 ---
 title: Wallet RPC Examples
-id: version-1.7.0-wallet-rpc
-original_id: wallet-rpc
+id: wallet-rpc
 ---
 
 ### `listreservedutxos`

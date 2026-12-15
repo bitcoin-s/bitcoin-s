@@ -1,7 +1,6 @@
 ---
-id: version-v0.4-gui
+id: gui
 title: GUI
-original_id: gui
 ---
 
 

@@ -1,7 +1,6 @@
 ---
-id: version-v0.4-node
+id: node
 title: Light Client
-original_id: node
 ---
 
 Bitcoin-S comes bundled with a light client Bitcoin node. this client

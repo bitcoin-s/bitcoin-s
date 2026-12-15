@@ -1,7 +1,6 @@
 ---
-id: version-1.9.1-wallet-price-example
+id: wallet-price-example
 title: Wallet Price Example
-original_id: wallet-price-example
 ---
 
 This is a developer example to show to how build a

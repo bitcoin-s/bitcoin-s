@@ -1,7 +1,6 @@
 ---
-id: version-1.9.2-cli
+id: cli
 title: CLI
-original_id: cli
 ---
 
 

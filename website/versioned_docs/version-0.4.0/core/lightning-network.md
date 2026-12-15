@@ -1,7 +1,6 @@
 ---
-id: version-v0.4-lightning-network
+id: lightning-network
 title: Lightning Network Data Types
-original_id: lightning-network
 ---
 
 Bitcoin-S offers support for many different Lightning Network data types.

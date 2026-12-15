@@ -1,7 +1,6 @@
 ---
 title: Wallet Rescans
-id: version-v0.4-wallet-rescan
-original_id: wallet-rescan
+id: wallet-rescan
 ---
 
 With [BIP157](https://github.com/bitcoin/bips/blob/master/bip-0157.mediawiki) you can cache block filters locally to use

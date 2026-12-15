@@ -1,7 +1,6 @@
 ---
-id: version-1.7.0-lnd-rpc
+id: lnd-rpc
 title: LND
-original_id: lnd-rpc
 ---
 
 This is an RPC client for [LND](https://github.com/LightningNetwork/lnd). It assumes that a bitcoind instance is running.

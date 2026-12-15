@@ -1,7 +1,6 @@
 ---
-id: version-1.9.2-ui-setup
+id: ui-setup
 title: Installing the DLC Wallet UI
-original_id: ui-setup
 ---
 
 # Easy setup

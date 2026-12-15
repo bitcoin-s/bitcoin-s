@@ -1,7 +1,6 @@
 ---
-id: version-0.2.0-windows-users
+id: windows-users
 title: windows-users
-original_id: windows-users
 ---
 This will be a guide directed to Windows Users hoping to contribute to Bitcoin-s and its development.
 ## Bloop
