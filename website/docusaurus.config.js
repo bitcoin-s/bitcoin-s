@@ -60,6 +60,10 @@ const config = {
               : undefined,
         },
         blog: false,
+        // the same tag the Docusaurus 1 site loaded
+        gtag: {
+          trackingID: "UA-61958686-2",
+        },
         theme: {
           customCss: require.resolve("./src/css/custom.css"),
         },
