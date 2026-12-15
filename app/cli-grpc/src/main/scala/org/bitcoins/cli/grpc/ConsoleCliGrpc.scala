@@ -4,6 +4,7 @@ import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.grpc.GrpcClientSettings
 import org.bitcoins.cli.CliCommand.{
   AddDLCOffer,
+  DecodeAttestments,
   EstimateFee,
   GetAccounts,
   GetAddressLabels,
@@ -35,16 +36,27 @@ import org.bitcoins.commons.jsonmodels.BitcoinSServerInfo
 import org.bitcoins.commons.jsonmodels.bitcoind.GetBlockHeaderResult
 import org.bitcoins.commons.rpc.{
   AcceptDLC,
+  AnalyzePSBT,
   AppServerCliCommand,
   CliCommand,
   CliGrpcCommand,
+  CombinePSBTs,
   ContactAdd,
   ContactsList,
+  ConvertToPSBT,
   CreateContractInfo,
+  CreateMultisig,
   CreateNewAccount,
   DLCContactAdd,
+  DecodeAnnouncement,
+  DecodeContractInfo,
+  DecodeOffer,
+  DecodePSBT,
+  DecodeRawTransaction,
   DropAddressLabel,
   DropAddressLabels,
+  ExtractFromPSBT,
+  FinalizePSBT,
   GetAddressInfo,
   GetAddressLabel,
   GetAddressTags,
@@ -54,6 +66,7 @@ import org.bitcoins.commons.rpc.{
   GetNewAddress,
   GetTransaction,
   GetUnconfirmedBalance,
+  JoinPSBTs,
   LabelAddress,
   LockUnspent,
   OracleServerCliCommand,
@@ -70,18 +83,32 @@ import org.bitcoins.core.util.NetworkUtil
 import org.bitcoins.crypto.{DoubleSha256DigestBE, Sha256Digest}
 import org.bitcoins.server.grpc.{
   AcceptDlcRequest,
+  AnalyzePsbtRequest,
+  AnalyzePsbtResponse,
   ChainRoutesClient,
+  CombinePsbtsRequest,
   CommonRoutesClient,
   ContactAddRequest,
   ContactsListRequest,
   ContactsListResponse,
+  ConvertToPsbtRequest,
+  CoreRoutesClient,
   CreateContractInfoRequest,
+  CreateMultisigRequest,
   CreateNewAccountRequest,
   DLCRoutesClient,
+  DecodeAnnouncementRequest,
+  DecodeAttestmentsRequest,
+  DecodeContractInfoRequest,
+  DecodeOfferRequest,
+  DecodePsbtRequest,
+  DecodeRawTransactionRequest,
   DlcContactAddRequest,
   DropAddressLabelRequest,
   DropAddressLabelsRequest,
   EstimateFeeRequest,
+  ExtractFromPsbtRequest,
+  FinalizePsbtRequest,
   GetAccountsRequest,
   GetAddressInfoRequest,
   GetAddressLabelRequest,
@@ -117,6 +144,8 @@ import org.bitcoins.server.grpc.{
   IncomingOfferListResponse,
   IncomingOffersListRequest,
   IsEmptyRequest,
+  JoinPsbtsRequest,
+  JsonResponse,
   LabelAddressRequest,
   LockUnspentRequest,
   NodeRoutesClient,
@@ -249,6 +278,7 @@ object ConsoleCliGrpc {
       }
 
     val commonClient = CommonRoutesClient(clientSettings)
+    val coreClient = CoreRoutesClient(clientSettings)
     val chainClient = ChainRoutesClient(clientSettings)
     val nodeClient = NodeRoutesClient(clientSettings)
     val dlcClient = DLCRoutesClient(clientSettings)
@@ -539,6 +569,76 @@ object ConsoleCliGrpc {
         walletClient
           .estimateFee(EstimateFeeRequest())
           .map(r => jsValueToString(Num(r.satsPerVbyte)))
+      case command: FinalizePSBT =>
+        coreClient
+          .finalizePsbt(FinalizePsbtRequest(psbt = command.psbt.base64))
+          .map(_.psbtBase64)
+      case command: ExtractFromPSBT =>
+        coreClient
+          .extractFromPsbt(ExtractFromPsbtRequest(psbt = command.psbt.base64))
+          .map(_.txHex)
+      case command: ConvertToPSBT =>
+        coreClient
+          .convertToPsbt(ConvertToPsbtRequest(txHex = command.tx.hex))
+          .map(_.psbtBase64)
+      case command: CombinePSBTs =>
+        coreClient
+          .combinePsbts(
+            CombinePsbtsRequest(psbts = command.psbts.map(_.base64)))
+          .map(_.psbtBase64)
+      case command: JoinPSBTs =>
+        coreClient
+          .joinPsbts(JoinPsbtsRequest(psbts = command.psbts.map(_.base64)))
+          .map(_.psbtBase64)
+      case command: AnalyzePSBT =>
+        coreClient
+          .analyzePsbt(AnalyzePsbtRequest(psbt = command.psbt.base64))
+          .map(formatAnalyzePsbt)
+      case command: DecodePSBT =>
+        coreClient
+          .decodePsbt(DecodePsbtRequest(psbt = command.psbt.base64))
+          .map(formatJson)
+      case command: DecodeRawTransaction =>
+        coreClient
+          .decodeRawTransaction(
+            DecodeRawTransactionRequest(txHex = command.tx.hex))
+          .map(formatJson)
+      case command: DecodeOffer =>
+        coreClient
+          .decodeOffer(DecodeOfferRequest(offerHex = command.offer.hex))
+          .map(formatJson)
+      case command: DecodeContractInfo =>
+        coreClient
+          .decodeContractInfo(
+            DecodeContractInfoRequest(contractInfoHex =
+              command.contractInfo.hex))
+          .map(formatJson)
+      case command: DecodeAnnouncement =>
+        coreClient
+          .decodeAnnouncement(
+            DecodeAnnouncementRequest(announcementHex =
+              command.announcement.hex))
+          .map(formatJson)
+      case command: DecodeAttestments =>
+        coreClient
+          .decodeAttestments(
+            DecodeAttestmentsRequest(attestmentsHex = command.sigs.hex))
+          .map(formatJson)
+      case command: CreateMultisig =>
+        coreClient
+          .createMultisig(
+            CreateMultisigRequest(
+              requiredKeys = command.requiredKeys,
+              publicKeys = command.keys.map(_.hex),
+              addressType = command.addressType.toString
+            ))
+          .map { r =>
+            jsValueToString(
+              ujson.Obj(
+                "address" -> Str(r.address),
+                "redeemScript" -> Str(r.redeemScript)
+              ))
+          }
       case NoCommand =>
         Future.failed(
           new IllegalArgumentException("You need to provide a command!"))
@@ -552,6 +652,7 @@ object ConsoleCliGrpc {
       case Success(result) =>
         for {
           _ <- commonClient.close()
+          _ <- coreClient.close()
           _ <- chainClient.close()
           _ <- nodeClient.close()
           _ <- dlcClient.close()
@@ -560,6 +661,7 @@ object ConsoleCliGrpc {
       case Failure(err) =>
         for {
           _ <- commonClient.close()
+          _ <- coreClient.close()
           _ <- chainClient.close()
           _ <- nodeClient.close()
           _ <- dlcClient.close()
@@ -667,6 +769,37 @@ object ConsoleCliGrpc {
         ))
     )
 
+    jsValueToString(json)
+  }
+
+  /** Renders the JSON a decode RPC returns like the HTTP cli renders it */
+  private def formatJson(response: JsonResponse): String =
+    jsValueToString(ujson.read(response.json))
+
+  /** Builds the JSON the HTTP server returns for analyzepsbt */
+  private def formatAnalyzePsbt(response: AnalyzePsbtResponse): String = {
+    val inputs = response.inputs.map { input =>
+      val missingSigs: Vector[(String, ujson.Value)] =
+        if (input.missingSigs.isEmpty) Vector.empty
+        else
+          Vector(
+            "missing_sigs" -> ujson.Arr.from(input.missingSigs.map(Str(_))))
+      ujson.Obj.from(
+        Vector("has_utxo" -> ujson.Bool(input.hasUtxo),
+               "is_final" -> ujson.Bool(input.isFinal)) ++
+          missingSigs ++
+          Vector("next" -> Str(input.next)))
+    }
+    val optionals: Vector[(String, ujson.Value)] = Vector(
+      response.feeSats.map(fee => "fee" -> Num(fee.toDouble)),
+      response.estimatedVsize.map(vsize =>
+        "estimated_vsize" -> Num(vsize.toDouble)),
+      response.estimatedSatsPerVbyte.map(rate =>
+        "estimated_sats_vbyte" -> Num(rate.toDouble))
+    ).flatten
+    val json = ujson.Obj.from(
+      Vector("inputs" -> ujson.Arr.from(inputs)) ++ optionals ++
+        Vector("next" -> Str(response.next)))
     jsValueToString(json)
   }
 

@@ -3,18 +3,35 @@ package org.bitcoins.cli.grpc
 import io.grpc.{Status, StatusRuntimeException}
 import org.bitcoins.cli.Config
 import org.bitcoins.core.util.EnvUtil
-import org.bitcoins.commons.jsonmodels.BitcoinSServerInfo
+import org.bitcoins.commons.jsonmodels.{
+  BitcoinSServerInfo,
+  SerializedPSBT,
+  SerializedTransaction
+}
+import org.bitcoins.commons.serializers.Picklers
 import org.bitcoins.core.config.RegTest
 import org.bitcoins.core.hd.HDPurpose
-import org.bitcoins.core.protocol.BitcoinAddress
-import org.bitcoins.core.protocol.script.P2WPKHWitnessSPKV0
+import org.bitcoins.core.protocol.{BitcoinAddress, P2SHAddress}
+import org.bitcoins.core.protocol.script.{
+  MultiSignatureScriptPubKey,
+  P2SHScriptPubKey,
+  P2WPKHWitnessSPKV0
+}
+import org.bitcoins.core.protocol.tlv.{
+  ContractInfoV0TLV,
+  OracleAnnouncementTLV,
+  OracleAnnouncementV0TLV,
+  OracleAttestmentV0TLV
+}
+import org.bitcoins.core.protocol.transaction.Transaction
+import org.bitcoins.core.psbt.{PSBT, PSBTRole}
 import org.bitcoins.crypto.{DoubleSha256DigestBE, ECPublicKey}
 import org.bitcoins.server.grpc.CommonRoutesClient
 import org.bitcoins.testkit.dlc.MockDLCNodeApi
 import org.bitcoins.testkit.fixtures.ServerGrpcFixture
 import org.bitcoins.testkit.util.FileUtil
 import org.bitcoins.testkit.wallet.DLCWalletUtil
-import org.scalatest.FutureOutcome
+import org.scalatest.{Assertion, FutureOutcome}
 
 import java.nio.file.Files
 import java.nio.file.Path
@@ -695,5 +712,147 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
                "getversion"))
       .failed
       .map(err => assert(err.isInstanceOf[IllegalArgumentException]))
+  }
+
+  // An unsigned transaction and the PSBT made from it, from PSBTUnitTest
+  private val unsignedTx = Transaction(
+    "02000000019dfc6628c26c5899fe1bd3dc338665bfd55d7ada10f6220973df2d386dec12760100000000ffffffff01f03dcd1d000000001600147b3a00bfdc14d27795c2b74901d09da6ef13357900000000"
+  )
+  private val unsignedPsbt = PSBT.fromUnsignedTx(unsignedTx)
+
+  private def assertInvalidArgument(
+      responseF: Future[String]): Future[Assertion] = {
+    recoverToExceptionIf[StatusRuntimeException](responseF).map { err =>
+      assert(err.getStatus.getCode == Status.Code.INVALID_ARGUMENT)
+    }
+  }
+
+  it must "execute converttopsbt" in { case clientServer =>
+    exec(clientServer.server.getPort,
+         clientServer.appConfig.grpcTlsCertPath,
+         "converttopsbt",
+         unsignedTx.hex).map { response =>
+      assert(response == unsignedPsbt.base64)
+    }
+  }
+
+  it must "execute combinepsbts and joinpsbts" in { case clientServer =>
+    val port = clientServer.server.getPort
+    val certPath = clientServer.appConfig.grpcTlsCertPath
+    val psbts = s"${unsignedPsbt.base64},${unsignedPsbt.hex}"
+    for {
+      combined <- exec(port, certPath, "combinepsbts", psbts)
+      joined <- exec(port, certPath, "joinpsbts", psbts)
+    } yield {
+      assert(combined == unsignedPsbt.base64)
+      assert(joined == unsignedPsbt.base64)
+    }
+  }
+
+  it must "fail to execute finalizepsbt and extractfrompsbt on an unsigned PSBT" in {
+    case clientServer =>
+      val port = clientServer.server.getPort
+      val certPath = clientServer.appConfig.grpcTlsCertPath
+      for {
+        _ <- assertInvalidArgument(
+          exec(port, certPath, "finalizepsbt", unsignedPsbt.base64))
+        result <- assertInvalidArgument(
+          exec(port, certPath, "extractfrompsbt", unsignedPsbt.base64))
+      } yield result
+  }
+
+  it must "execute analyzepsbt" in { case clientServer =>
+    exec(clientServer.server.getPort,
+         clientServer.appConfig.grpcTlsCertPath,
+         "analyzepsbt",
+         unsignedPsbt.base64).map { response =>
+      val updater = PSBTRole.UpdaterPSBTRole.shortName
+      val expected = ujson.Obj(
+        "inputs" -> ujson.Arr(
+          ujson.Obj("has_utxo" -> false,
+                    "is_final" -> false,
+                    "next" -> updater)),
+        "next" -> updater
+      )
+      assert(response == expected.render(2))
+    }
+  }
+
+  it must "execute decodepsbt and decoderawtransaction" in {
+    case clientServer =>
+      val port = clientServer.server.getPort
+      val certPath = clientServer.appConfig.grpcTlsCertPath
+      for {
+        psbtJson <- exec(port, certPath, "decodepsbt", unsignedPsbt.base64)
+        txJson <- exec(port, certPath, "decoderawtransaction", unsignedTx.hex)
+      } yield {
+        val expectedPsbt =
+          ujson.read(SerializedPSBT.decodePSBT(unsignedPsbt).toJson.toString())
+        val expectedTx = ujson.read(
+          SerializedTransaction
+            .decodeRawTransaction(unsignedTx)
+            .toJson
+            .toString())
+        assert(psbtJson == expectedPsbt.render(2))
+        assert(txJson == expectedTx.render(2))
+      }
+  }
+
+  it must "execute the DLC decode commands" in { case clientServer =>
+    val port = clientServer.server.getPort
+    val certPath = clientServer.appConfig.grpcTlsCertPath
+    val offer = DLCWalletUtil.sampleDLCOffer.toTLV
+    val contractInfo = ContractInfoV0TLV.dummy
+    val announcement: OracleAnnouncementTLV = OracleAnnouncementV0TLV.dummy
+    val attestments = OracleAttestmentV0TLV.dummy
+    for {
+      offerJson <- exec(port, certPath, "decodeoffer", offer.hex)
+      contractInfoJson <- exec(port,
+                               certPath,
+                               "decodecontractinfo",
+                               contractInfo.hex)
+      announcementJson <- exec(port,
+                               certPath,
+                               "decodeannouncement",
+                               announcement.hex)
+      attestmentsJson <- exec(port,
+                              certPath,
+                              "decodeattestments",
+                              attestments.hex)
+    } yield {
+      assert(
+        offerJson == upickle.default
+          .writeJs(offer)(using Picklers.offerTLVWriter)
+          .render(2))
+      assert(
+        contractInfoJson == upickle.default
+          .writeJs(contractInfo)(using Picklers.contractInfoV0TLVJsonWriter)
+          .render(2))
+      assert(
+        announcementJson == upickle.default
+          .writeJs(announcement)(using Picklers.oracleAnnouncementTLVJsonWriter)
+          .render(2))
+      assert(
+        attestmentsJson == upickle.default
+          .writeJs(attestments)(using Picklers.oracleAttestmentV0Writer)
+          .render(2))
+    }
+  }
+
+  it must "execute createmultisig" in { case clientServer =>
+    val keys = Vector.fill(2)(ECPublicKey.freshPublicKey)
+    val spk = MultiSignatureScriptPubKey(2, keys.sortBy(_.hex))
+    exec(clientServer.server.getPort,
+         clientServer.appConfig.grpcTlsCertPath,
+         "createmultisig",
+         "2",
+         keys.map(_.hex).mkString(","),
+         "legacy").map { response =>
+      val expected = ujson.Obj(
+        "address" -> P2SHAddress(P2SHScriptPubKey(spk), network).toString,
+        "redeemScript" -> spk.hex
+      )
+      assert(response == expected.render(2))
+    }
   }
 }

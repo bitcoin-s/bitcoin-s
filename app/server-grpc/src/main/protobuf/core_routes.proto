@@ -1,0 +1,133 @@
+syntax = "proto3";
+
+package org.bitcoins.server.grpc;
+
+option java_package = "org.bitcoins.server.grpc";
+option java_multiple_files = true;
+
+// CoreRoutes provides the server's stateless PSBT, transaction and DLC message
+// utilities for the Bitcoin-S gRPC server. None of them need a wallet or a
+// node.
+//
+// PSBT inputs may be base64 or hex. The decode RPCs return the same JSON the
+// HTTP server returns for the matching command.
+service CoreRoutes {
+  rpc FinalizePsbt(FinalizePsbtRequest) returns (PsbtResponse);
+  rpc ExtractFromPsbt(ExtractFromPsbtRequest) returns (TransactionResponse);
+  rpc ConvertToPsbt(ConvertToPsbtRequest) returns (PsbtResponse);
+  rpc CombinePsbts(CombinePsbtsRequest) returns (PsbtResponse);
+  rpc JoinPsbts(JoinPsbtsRequest) returns (PsbtResponse);
+  rpc AnalyzePsbt(AnalyzePsbtRequest) returns (AnalyzePsbtResponse);
+  rpc DecodePsbt(DecodePsbtRequest) returns (JsonResponse);
+  rpc DecodeRawTransaction(DecodeRawTransactionRequest) returns (JsonResponse);
+  rpc DecodeOffer(DecodeOfferRequest) returns (JsonResponse);
+  rpc DecodeAccept(DecodeAcceptRequest) returns (JsonResponse);
+  rpc DecodeSign(DecodeSignRequest) returns (JsonResponse);
+  rpc DecodeContractInfo(DecodeContractInfoRequest) returns (JsonResponse);
+  rpc DecodeAnnouncement(DecodeAnnouncementRequest) returns (JsonResponse);
+  rpc DecodeAttestments(DecodeAttestmentsRequest) returns (JsonResponse);
+  rpc CreateMultisig(CreateMultisigRequest) returns (CreateMultisigResponse);
+}
+
+message PsbtResponse {
+  string psbt_base64 = 1;
+}
+
+message TransactionResponse {
+  string tx_hex = 1;
+}
+
+// The decoded value, as JSON
+message JsonResponse {
+  string json = 1;
+}
+
+message FinalizePsbtRequest {
+  string psbt = 1;
+}
+
+message ExtractFromPsbtRequest {
+  string psbt = 1;
+}
+
+message ConvertToPsbtRequest {
+  string tx_hex = 1;
+}
+
+message CombinePsbtsRequest {
+  repeated string psbts = 1;
+}
+
+message JoinPsbtsRequest {
+  repeated string psbts = 1;
+}
+
+message AnalyzePsbtRequest {
+  string psbt = 1;
+}
+
+message AnalyzePsbtInput {
+  bool has_utxo = 1;
+  bool is_final = 2;
+  // hex hashes of the keys whose signatures are missing
+  repeated string missing_sigs = 3;
+  // the role that should act on this input next
+  string next = 4;
+}
+
+message AnalyzePsbtResponse {
+  repeated AnalyzePsbtInput inputs = 1;
+  optional int64 fee_sats = 2;
+  optional int64 estimated_vsize = 3;
+  optional int64 estimated_sats_per_vbyte = 4;
+  // the role that should act on the PSBT next
+  string next = 5;
+}
+
+message DecodePsbtRequest {
+  string psbt = 1;
+}
+
+message DecodeRawTransactionRequest {
+  string tx_hex = 1;
+}
+
+// A DLC offer, as a bare TLV or wrapped in an LN message
+message DecodeOfferRequest {
+  string offer_hex = 1;
+}
+
+// A DLC accept, as a bare TLV or wrapped in an LN message
+message DecodeAcceptRequest {
+  string accept_hex = 1;
+}
+
+// A DLC sign, as a bare TLV or wrapped in an LN message
+message DecodeSignRequest {
+  string sign_hex = 1;
+}
+
+message DecodeContractInfoRequest {
+  string contract_info_hex = 1;
+}
+
+message DecodeAnnouncementRequest {
+  string announcement_hex = 1;
+}
+
+message DecodeAttestmentsRequest {
+  string attestments_hex = 1;
+}
+
+message CreateMultisigRequest {
+  int32 required_keys = 1;
+  // hex encoded public keys
+  repeated string public_keys = 2;
+  // "segwit"/"bech32", "nestedsegwit"/"p2sh-segwit" or "legacy"
+  string address_type = 3;
+}
+
+message CreateMultisigResponse {
+  string address = 1;
+  string redeem_script = 2;
+}

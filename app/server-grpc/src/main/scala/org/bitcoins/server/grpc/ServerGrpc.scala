@@ -103,6 +103,7 @@ class ServerGrpc(
     */
   def getPort: Int = localAddressOpt.map(_.getPort).getOrElse(port)
   private val commonImpl = new CommonGrpcRoutes(datadir)
+  private val coreImpl = new CoreGrpcRoutes(network)
   private val chainImpl =
     new ChainGrpcRoutes(chainApi, network, startedTorConfigF)
   private val nodeImplF = nodeApiF.map(n => new NodeGrpcRoutes(n))
@@ -120,6 +121,7 @@ class ServerGrpc(
     } yield {
       ServiceHandler.concatOrNotFound(
         CommonRoutesHandler.partial(commonImpl),
+        CoreRoutesHandler.partial(coreImpl),
         ChainRoutesHandler.partial(chainImpl),
         NodeRoutesHandler.partial(nodeImpl),
         DLCRoutesHandler.partial(dlcImpl),
