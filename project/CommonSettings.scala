@@ -520,6 +520,36 @@ object CommonSettings {
     JlinkIgnore.byPackagePrefix(cliIgnore: _*)
   }
 
+  lazy val cliGrpcJlinkIgnore = {
+    // bitcoin-s-cli-grpc pulls in the gRPC client stack (shaded netty) on top
+    // of what the cli needs
+    val cliGrpcIgnore = loggingJlinkIgnore
+      .++(cryptoJlinkIgnore)
+      .++(nettySvmJlinkIgnore)
+      .++(Vector(
+        "scala.meta.internal.svm_subs" -> "com.oracle.svm.core.annotate",
+        "org.apache.pekko.stream.impl.io.compression" -> "com.github.luben.zstd",
+        "org.apache.pekko.stream.javadsl" -> "org.jspecify.annotations",
+        "org.codehaus.janino" -> "org.apache.tools.ant",
+        // optional compression, tls and logging backends of grpc's shaded netty
+        "io.grpc.netty.shaded" -> "com.aayushatharva.brotli4j",
+        "io.grpc.netty.shaded" -> "com.github.luben.zstd",
+        "io.grpc.netty.shaded" -> "com.jcraft.jzlib",
+        "io.grpc.netty.shaded" -> "com.ning.compress",
+        "io.grpc.netty.shaded" -> "lzma.sdk",
+        "io.grpc.netty.shaded" -> "net.jpountz",
+        "io.grpc.netty.shaded" -> "org.conscrypt",
+        "io.grpc.netty.shaded" -> "org.jetbrains.annotations",
+        "io.grpc.netty.shaded" -> "reactor.blockhound",
+        "io.grpc.netty.shaded" -> "org.apache.commons.logging",
+        "io.grpc.netty.shaded" -> "org.apache.log4j",
+        "io.grpc.netty.shaded" -> "org.apache.logging.log4j",
+        "io.grpc.netty.shaded" -> "org.bouncycastle"
+      ))
+
+    JlinkIgnore.byPackagePrefix(cliGrpcIgnore: _*)
+  }
+
   def buildPackageName(packageName: String): String = {
     val osName = getSimpleOSName
     val split = packageName.split("-")

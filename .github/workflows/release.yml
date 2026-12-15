@@ -45,7 +45,7 @@ jobs:
           SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
           GITHUB_DEPLOY_KEY: ${{ secrets.GITHUB_TOKEN }}
           GIT_DEPLOY_KEY: ${{ secrets.GIT_DEPLOY_KEY }}
-  # Built bitcoin-s cli, appServer, oracleServer zips
+  # Built bitcoin-s cli, cli-grpc, appServer, oracleServer zips
   server:
     runs-on: ${{ matrix.os }}
     strategy:
@@ -145,6 +145,22 @@ jobs:
         with:
           name: bitcoin-s-cli-${{ matrix.TARGET }}-${{steps.previoustag.outputs.tag}}
           files: app/cli/target/universal/*.zip
+        env:
+          pkg-version: ${{steps.previoustag.outputs.tag}}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Upload bitcoin-s-cli-grpc
+        uses: actions/upload-artifact@v7
+        env:
+          pkg-version: ${{steps.previoustag.outputs.tag}}
+        with:
+          name: bitcoin-s-cli-grpc-${{ matrix.TARGET }}
+          path: app/cli-grpc/target/universal/stage/
+      - name: (release) Upload bitcoin-s-cli-grpc
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v3
+        with:
+          name: bitcoin-s-cli-grpc-${{ matrix.TARGET }}-${{steps.previoustag.outputs.tag}}
+          files: app/cli-grpc/target/universal/*.zip
         env:
           pkg-version: ${{steps.previoustag.outputs.tag}}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

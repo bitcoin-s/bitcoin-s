@@ -507,8 +507,15 @@ lazy val cliGrpc = project
   .in(file("app/cli-grpc"))
   .settings(CommonSettings.prodSettings: _*)
   .settings(scalacOptions += "-Xsource:3")
+  // bundle a java runtime in the zip, like the cli
+  .settings(jlinkOptions ++= CommonSettings.jlinkOptions)
+  .settings(jlinkModules --= CommonSettings.rmJlinkModules)
+  .settings(jlinkIgnoreMissingDependency := CommonSettings.cliGrpcJlinkIgnore)
+  .settings(bashScriptExtraDefines ++= IO.readLines((cli / baseDirectory).value / "src" / "universal" / "cli-extra-startup-script.sh"))
   .dependsOn(grpcApi, cli)
-  .enablePlugins(JavaAppPackaging)
+  .enablePlugins(JavaAppPackaging, JlinkPlugin,
+    //needed for windows, else we have the 'The input line is too long` on windows OS
+    LauncherJarPlugin)
 
 lazy val cliGrpcTest = project
   .in(file("app/cli-grpc-test"))
