@@ -6,6 +6,10 @@ title: CLI
 
 ## Bitcoin-s command line interface
 
+> **Deprecation notice:** `bitcoin-s-cli` and the JSON RPC endpoint it talks to will be removed in
+> the bitcoin-s 2.0 release. Use [`bitcoin-s-cli-grpc`](grpc.md#bitcoin-s-cli-grpc), which takes the
+> same commands, instead.
+
 The [cli](/api/org/bitcoins/cli) project is meant to be a bitcoin-s command line interface (cli). 
 
 You only need to do one of the two sections below (Building the command line interface) or (Native binaries), and we recommend doing the first option because it is simpler.
