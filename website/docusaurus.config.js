@@ -14,7 +14,7 @@ const gitterUrl = "https://gitter.im/bitcoin-s-core/";
 /** @type {import('@docusaurus/types').Config} */
 const config = {
   title: "bitcoin-s",
-  tagline: "Bitcoin implementation in Scala",
+  tagline: "Bitcoin infrastructure for the JVM",
   url,
   baseUrl: "/",
   favicon: "img/favicon.ico",
@@ -54,6 +54,16 @@ const config = {
           // mdoc writes the compiled docs here, see bitcoin-s-docs/docs.sbt
           path: "../bitcoin-s-docs/target/mdoc",
           sidebarPath: require.resolve("./sidebars.json"),
+          // serve master's docs at /docs, they cover the gRPC API and the
+          // current layout; releases stay at /docs/<version>
+          lastVersion: "current",
+          versions: {
+            current: {
+              label: "master",
+              path: "",
+              banner: "none",
+            },
+          },
           editUrl: ({ version, docPath }) =>
             version === "current"
               ? `${repoUrl}/blob/master/docs/${docPath}`
@@ -71,64 +81,137 @@ const config = {
     ],
   ],
 
+  plugins: [
+    [
+      "@docusaurus/plugin-client-redirects",
+      {
+        redirects: [
+          // pages folded into others by the redesign
+          { from: "/help", to: "/community" },
+          { from: "/users", to: "/community" },
+          // pages removed from master's docs, still in the 1.9.12 docs
+          { from: "/docs/applications/gui", to: "/docs/1.9.12/applications/gui" },
+          { from: "/docs/windows-users", to: "/docs/1.9.12/windows-users" },
+        ],
+        // master's docs moved from /docs/next to /docs
+        createRedirects(existingPath) {
+          if (existingPath.startsWith("/docs/") && !/^\/docs\/\d/.test(existingPath)) {
+            return existingPath.replace("/docs/", "/docs/next/");
+          }
+          return undefined;
+        },
+      },
+    ],
+  ],
+
+  themes: [
+    [
+      require.resolve("@easyops-cn/docusaurus-search-local"),
+      /** @type {import("@easyops-cn/docusaurus-search-local").PluginOptions} */
+      ({
+        hashed: true,
+        docsRouteBasePath: "/docs",
+        indexBlog: false,
+        // only search the docs of the version being read
+        searchContextByPaths: ["docs"],
+        highlightSearchTermsOnTargetPage: true,
+      }),
+    ],
+  ],
+
   themeConfig:
     /** @type {import('@docusaurus/preset-classic').ThemeConfig} */
     ({
-      image: "img/undraw_online.svg",
+      image: "img/bitcoin-s-social.png",
+      colorMode: {
+        respectPrefersColorScheme: true,
+      },
+      docs: {
+        sidebar: {
+          hideable: true,
+          autoCollapseCategories: false,
+        },
+      },
       navbar: {
         title: "bitcoin-s",
         logo: {
           alt: "bitcoin-s",
-          src: "img/favicon.ico",
+          src: "img/bitcoin-s-mark.svg",
         },
         items: [
           {
             type: "doc",
-            docId: "core/core-intro",
+            docId: "intro",
             position: "left",
             label: "Docs",
           },
+          {
+            type: "doc",
+            docId: "applications/grpc",
+            position: "left",
+            label: "gRPC API",
+          },
+          { href: scaladocUrl, label: "Scaladoc", position: "left" },
           { to: "/download", label: "Download", position: "left" },
-          { href: scaladocUrl, label: "API", position: "left" },
-          { to: "/help", label: "Help", position: "left" },
+          { to: "/community", label: "Community", position: "left" },
           {
             type: "docsVersionDropdown",
             position: "right",
             dropdownItemsAfter: [{ to: "/versions", label: "All versions" }],
           },
-          { href: repoUrl, label: "GitHub", position: "right" },
+          {
+            href: repoUrl,
+            position: "right",
+            className: "header-github-link",
+            "aria-label": "GitHub repository",
+          },
         ],
       },
       footer: {
         style: "dark",
         links: [
           {
-            title: "Docs",
+            title: "Get started",
             items: [
-              { label: "Getting Started", to: "/docs/getting-started" },
-              { label: "Guides", to: "/docs/core/core-intro" },
-              { label: "API Reference", href: scaladocUrl },
+              { label: "Introduction", to: "/docs/intro" },
+              { label: "Quickstart", to: "/docs/quickstart" },
+              { label: "Installation", to: "/docs/getting-started" },
+              { label: "Download", to: "/download" },
+            ],
+          },
+          {
+            title: "Reference",
+            items: [
+              { label: "gRPC API", to: "/docs/applications/grpc" },
+              { label: "Configuration", to: "/docs/config/configuration" },
+              { label: "Scaladoc", href: scaladocUrl },
+              { label: "All versions", to: "/versions" },
             ],
           },
           {
             title: "Community",
             items: [
-              { label: "User Showcase", to: "/users" },
               { label: "Slack", href: suredbitsSlack },
-              { label: "Gitter chat", href: gitterUrl },
+              { label: "Gitter", href: gitterUrl },
+              { label: "Who uses bitcoin-s", to: "/community#users" },
             ],
           },
           {
-            title: "More",
-            items: [{ label: "GitHub", href: repoUrl }],
+            title: "Project",
+            items: [
+              { label: "GitHub", href: repoUrl },
+              { label: "Releases", href: `${repoUrl}/releases` },
+              { label: "Contributing", to: "/docs/contributing" },
+              { label: "Security", to: "/docs/security" },
+            ],
           },
         ],
-        copyright: `Copyright © ${new Date().getFullYear()} Suredbits & the bitcoin-s developers`,
+        copyright: `Copyright © ${new Date().getFullYear()} Suredbits & the bitcoin-s developers. MIT licensed.`,
       },
       prism: {
         theme: themes.github,
         darkTheme: themes.dracula,
-        additionalLanguages: ["java", "scala", "bash", "json", "ini"],
+        additionalLanguages: ["java", "scala", "bash", "json", "ini", "protobuf"],
       },
     }),
 };

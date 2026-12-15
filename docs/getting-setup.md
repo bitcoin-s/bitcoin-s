@@ -1,32 +1,10 @@
 ---
 id: getting-setup
-title: Getting Bitcoin-S installed on your machine
+title: Development setup
 ---
 
-> This documentation is intended for setting up development of bitcoin-s.
-> If you want to just install bitcoin-s rather than develop, 
-> see [getting-started](getting-started.md)
-
-## Getting Setup With Bitcoin-S
-
-<!-- START doctoc generated TOC please keep comment here to allow auto update -->
-<!-- DON'T EDIT THIS SECTION, INSTEAD RE-RUN doctoc TO UPDATE -->
-<!-- END doctoc -->
-
-- [Step 1: Developer Runtimes](#step-1--developer-runtimes)
-  * [Scala/Java](#scala-java)
-  * [Scala.js](#scalajs)
-- [Step 2: Bitcoin-S Repository](#step-2--bitcoin-s-repository)
-    + [Optional: Running full test suite](#optional--running-full-test-suite)
-- [Step 3: Configuration](#step-3--configuration)
-- [Step 4: Building the Server and Setting Up the CLI](#step-4--building-the-server-and-setting-up-the-cli)
-- [Step 5: Setting Up A Bitcoin-S Node](#step-5--setting-up-a-bitcoin-s-node)
-  * [Neutrino Node](#neutrino-node)
-  * [Bitcoind Backend](#bitcoind-backend)
-- [Step 6 (Optional): Moving To Testnet](#step-6--optional---moving-to-testnet)
-
-<!-- END doctoc generated TOC please keep comment here to allow auto update -->
-
+This page sets up a machine to build and work on bitcoin-s from source. To just run bitcoin-s or
+use its libraries, see [Installation](getting-started.md).
 
 ## Step 1: Developer Runtimes
 

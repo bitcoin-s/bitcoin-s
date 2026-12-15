@@ -1,131 +1,73 @@
 ---
 id: getting-started
-title: Intro and Getting Started
+title: Installation
 ---
 
-## Philosophy
+## Server packages
 
-Bitcoin-S is a loosely coupled set of cryptocurrency libraries for the JVM. They work well together, but also can be used
-independently. This project's goal is NOT to be a full node implementation, rather a set of scalable cryptocurrency libraries
-that use industry standard tools (rather than esoteric tech often found in cryptocurrency) where possible to make the lives of professional
-software engineers, security engineers, devops engineers and accountants easier.
-We are rapidly iterating on development with the goal of getting to a set of stable APIs that only change when the underlying bitcoin protocol changes.
+Each [release](https://github.com/bitcoin-s/bitcoin-s/releases/latest) has zips of the server,
+the oracle server and `bitcoin-s-cli-grpc`, the command line client for the server's
+[gRPC API](applications/grpc.md), for Linux, macOS and Windows. They bundle the Java runtime they
+need, so you only have to unzip them. `SHA256SUMS.asc` lists the checksums of every file, signed
+by the release key.
 
-If you are a professional working a cryptocurrency business and
-have feedback on how to make your lives easier, please reach out on [slack](https://join.slack.com/t/suredbits/shared_invite/zt-eavycu0x-WQL7XOakzQo8tAy7jHHZUw),
-[gitter](https://gitter.im/bitcoin-s-core/) or [twitter](https://twitter.com/Chris_Stewart_5/)!
+Packages are also built for every commit to master. You can find them on the
+[Release workflow](https://github.com/bitcoin-s/bitcoin-s/actions/workflows/release.yml) runs:
 
-## Getting prebuilt artifacts
+![The release workflow's artifacts](/img/doc-imgs/github-artifacts.png)
 
-### Java binaries
+See the [Quickstart](quickstart.md) for running the server once you have it.
 
-<details>
+## Docker images
 
-#### Latest release
+Images of the [server](https://hub.docker.com/r/bitcoinscala/bitcoin-s-server/tags?page=1&ordering=last_updated)
+and the [oracle server](https://hub.docker.com/r/bitcoinscala/bitcoin-s-oracle-server/tags?page=1&ordering=last_updated)
+are published to Docker Hub for every release and every merge to master.
 
-Please see the release page on github, you can find it [here](https://github.com/bitcoin-s/bitcoin-s/releases)
+## Library jars
 
-#### Master builds
-
-We build installers for mac, linux and windows everytime a PR is merged to master.
-
-You can find the latest builds at this link: 
-
-https://github.com/bitcoin-s/bitcoin-s/actions/workflows/release.yml
-
-Here is what the installers look like
-
-![installers](/img/doc-imgs/github-artifacts.png)
-
-</details>
-
-### Docker
-
-<details>
-We publish docker images to docker hub on every PR merge and tag on github.
-You can obtain the images for both the app server and oracle server on these
-docker hub repos
-
-[bitcoin-s-server docker hub repo](https://hub.docker.com/r/bitcoinscala/bitcoin-s-server/tags?page=1&ordering=last_updated)
-
-[bitcoin-s-oracle-server docker hub repo](https://hub.docker.com/r/bitcoinscala/bitcoin-s-oracle-server/tags?page=1&ordering=last_updated)
-</details>
-
-### Library jars
-
-<details>
-Add this to your `build.sbt`:
+The libraries are published to [Maven Central](https://repo1.maven.org/maven2/org/bitcoin-s/).
+Add the modules you need to your `build.sbt`:
 
 ```scala
-
-
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-bitcoind-rpc" % "@STABLE_VERSION@"
-
 libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-core" % "@STABLE_VERSION@"
-
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-chain" % "@STABLE_VERSION@"
-
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-dlc-oracle" % "@STABLE_VERSION@"
-
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-eclair-rpc" % "@STABLE_VERSION@"
-
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-fee-provider" % "@STABLE_VERSION@"
-
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-key-manager" % "@STABLE_VERSION@"
-
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-lnd-rpc" % "@STABLE_VERSION@"
-
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-node" % "@STABLE_VERSION@"
-
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-oracle-explorer-client" % "@STABLE_VERSION@"
-
-libraryDependencies += "org.bitcoin-s" % "bitcoin-s-secp256k1jni" % "@STABLE_VERSION@"
-
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-testkit-core" % "@STABLE_VERSION@"
-
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-testkit" % "@STABLE_VERSION@"
-
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-wallet" % "@STABLE_VERSION@"
-
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-zmq" % "@STABLE_VERSION@"
-
 ```
 
+| Artifact | Contents |
+|---|---|
+| `bitcoin-s-crypto` | Keys, hashes and signature schemes |
+| `bitcoin-s-core` | Bitcoin protocol data structures, PSBTs, the script interpreter and DLC messages |
+| `bitcoin-s-secp256k1jni` | JNI bindings to libsecp256k1, a Java artifact (`%` rather than `%%`) |
+| `bitcoin-s-chain` | Block header and compact filter validation and storage |
+| `bitcoin-s-node` | The Neutrino P2P light client |
+| `bitcoin-s-wallet` | The HD wallet |
+| `bitcoin-s-dlc-wallet` | The wallet's DLC support |
+| `bitcoin-s-dlc-node` | Sending DLC messages to peers |
+| `bitcoin-s-dlc-oracle` | Oracle announcements and attestations |
+| `bitcoin-s-key-manager` | BIP 39 seed storage and key derivation |
+| `bitcoin-s-fee-provider` | Fee rate estimates |
+| `bitcoin-s-bitcoind-rpc` | Typed `bitcoind` RPC client |
+| `bitcoin-s-eclair-rpc` | Typed Eclair RPC client |
+| `bitcoin-s-lnd-rpc` | Typed LND gRPC client |
+| `bitcoin-s-zmq` | Subscribing to `bitcoind`'s ZMQ notifications |
+| `bitcoin-s-tor` | Tor support |
+| `bitcoin-s-app-commons`, `bitcoin-s-db-commons` | Configuration and database code shared by the modules |
+| `bitcoin-s-testkit-core`, `bitcoin-s-testkit` | Test fixtures and generators |
+
 ```scala mdoc:passthrough
-val isUnstable = "@UNSTABLE_VERSION" != "@STABLE_VERSION@"
+val isUnstable = "@UNSTABLE_VERSION@" != "@STABLE_VERSION@"
 if (isUnstable) {
     println(s"""
-### Nightly builds
+### Snapshots
 
-You can also run on the bleeding edge of Bitcoin-S, by
-adding a snapshot build to your `build.sbt`. The most
-recent snapshot published is `@UNSTABLE_VERSION@`.
+Every merge to master is published as a snapshot. The most recent one is `@UNSTABLE_VERSION@`.
+To use snapshots, add the Maven Central snapshot repository to your `build.sbt`:
 
+    resolvers += "Central snapshots" at "https://central.sonatype.com/repository/maven-snapshots/"
 """)
 }
 ```
 
-To fetch snapshots, you will need to add the correct
-resolver in your `build.sbt`:
+## Building from source
 
-```sbt
-resolvers += Resolver.sonatypeRepo("snapshots")
-```
-
-The official maven repo for releases is
-
-https://repo1.maven.org/maven2/org/bitcoin-s/
-
-The repo for snapshots, which are published after everytime something is merged to master:
-
-https://oss.sonatype.org/content/repositories/snapshots/org/bitcoin-s/
-
-</details>
-
-## Building JARs yourself
-
-Please see [our setup docs](getting-setup.md)
-
-## If you want to setup Bitcoin-S locally for development
-
-Please see [our setup docs](getting-setup.md)
+To build bitcoin-s yourself, or to work on it, see [Development setup](getting-setup.md).

@@ -1,6 +1,6 @@
 ---
 id: web-ui
-title: Application server and Web UI
+title: Web UI
 ---
 
 ## Application server and Web UI

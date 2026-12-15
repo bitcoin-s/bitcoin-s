@@ -3,113 +3,248 @@ import Layout from "@theme/Layout";
 import Link from "@docusaurus/Link";
 import useBaseUrl from "@docusaurus/useBaseUrl";
 import useDocusaurusContext from "@docusaurus/useDocusaurusContext";
+import CodeTabs from "../components/CodeTabs";
+import {
+  ApiIcon,
+  ContractIcon,
+  KeyIcon,
+  LibraryIcon,
+  NodeIcon,
+  PlugIcon,
+  ServerIcon,
+  WalletIcon,
+} from "../components/Icons";
 import users from "../users";
+import versions from "../../versions.json";
+
+const latestVersion = versions[0];
+
+const heroTabs = [
+  {
+    label: "gRPC CLI",
+    language: "bash",
+    code: `# start the wallet server
+bitcoin-s-server
+
+# then drive it over gRPC
+alias cli="bitcoin-s-cli-grpc --password $PASSWORD"
+cli getblockcount
+cli getnewaddress
+cli getbalance
+cli sendtoaddress <address> 0.001`,
+  },
+  {
+    label: "Any language",
+    language: "bash",
+    code: `# the API is plain protobuf, so any gRPC client works
+AUTH=$(printf "bitcoins:$PASSWORD" | base64)
+grpcurl -cacert ~/.bitcoin-s/tls.cert \\
+  -import-path app/grpc-api/src/main/protobuf \\
+  -proto wallet_routes.proto \\
+  -H "authorization: Basic $AUTH" \\
+  localhost:10000 \\
+  org.bitcoins.server.grpc.WalletRoutes/GetNewAddress`,
+  },
+  {
+    label: "Scala",
+    language: "scala",
+    code: `// build.sbt
+libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-core" % "${latestVersion}"
+
+// a native SegWit address
+val privKey = ECPrivateKey.freshPrivateKey
+val spk = P2WPKHWitnessSPKV0(privKey.publicKey)
+val address = Bech32Address(spk, MainNet)`,
+  },
+];
 
 function Hero() {
-  const { siteConfig } = useDocusaurusContext();
   return (
-    <header className="hero hero--bitcoins">
-      <div className="container">
-        <img
-          className="hero__logo"
-          src={useBaseUrl("img/bitcoin-s-logo.svg")}
-          alt="bitcoin-s logo"
-        />
-        <h1 className="hero__title">{siteConfig.tagline}</h1>
-        <Link className="button button--secondary button--lg" to="/docs/getting-started">
-          Get started
-        </Link>
+    <header className="home-hero">
+      <div className="container home-hero__inner">
+        <div className="home-hero__text">
+          <h1 className="home-hero__title">Bitcoin infrastructure for the JVM</h1>
+          <p className="home-hero__lead">
+            Run a self-hosted wallet server with a Neutrino light client, Discreet Log
+            Contracts and a gRPC API, or build your own application on the Scala libraries
+            it's made of.
+          </p>
+          <div className="home-hero__ctas">
+            <Link className="button button--lg home-button--accent" to="/docs/quickstart">
+              Run the server
+            </Link>
+            <Link
+              className="button button--lg home-button--ghost"
+              to="/docs/getting-started#library-jars"
+            >
+              Use the libraries
+            </Link>
+          </div>
+          <p className="home-hero__meta">
+            Latest release <Link to="/download">{latestVersion}</Link> · MIT licensed ·{" "}
+            <Link href="https://github.com/bitcoin-s/bitcoin-s">GitHub</Link>
+          </p>
+        </div>
+        <div className="home-hero__code">
+          <CodeTabs tabs={heroTabs} />
+        </div>
       </div>
     </header>
   );
 }
 
-function Feature({ image, title, children }) {
+function Path({ icon, title, children, links }) {
   return (
-    <div className="col col--4 feature">
-      <img className="feature__image" src={useBaseUrl(image)} alt={title} />
-      <h3>{title}</h3>
-      <p>{children}</p>
-    </div>
-  );
-}
-
-function Features() {
-  return (
-    <section className="container margin-vert--xl">
-      <div className="row">
-        <Feature
-          image="img/undraw_digital_currency_qpak.svg"
-          title="Deep protocol understanding"
-        >
-          Bitcoin-S allows you to interact with data structures found in the
-          Bitcoin and Lightning protocols as first-class citizens of your app.
-          Go back and forth between hex, byte and JVM representation trivially,
-          letting our abstractions focus on what you want to build
-        </Feature>
-        <Feature
-          image="img/undraw_code_review_l1q9.svg"
-          title="Immutable data structures"
-        >
-          Code with confidence, knowing your data won't change under you. All
-          data structures in Bitcoin-S are immutable. This eliminates a big
-          range of bugs right away, and enable you to write concurrent code
-          much easier
-        </Feature>
-        <Feature
-          image="img/undraw_mathematics_4otb.svg"
-          title="Algebraic data types"
-        >
-          Get the compiler to work for you, ensuring your logic covers all
-          cases. Modelling your application with mathematically founded types
-          enables greater confidence in the correctness of your code
-        </Feature>
+    <div className="col col--6 home-path-col">
+      <div className="home-path">
+        <div className="home-icon">{icon}</div>
+        <h3>{title}</h3>
+        <p>{children}</p>
+        <ul className="home-path__links">
+          {links.map(([label, to]) => (
+            <li key={to}>
+              <Link to={to}>{label} →</Link>
+            </li>
+          ))}
+        </ul>
       </div>
-    </section>
+    </div>
   );
 }
 
-function Split({ image, imageLeft, title, children, shaded }) {
-  const img = (
-    <div className="col col--5 split__image">
-      <img src={useBaseUrl(image)} alt={title} />
-    </div>
-  );
+function Paths() {
   return (
-    <section className={shaded ? "split split--shaded" : "split"}>
+    <section className="home-section">
       <div className="container">
-        <div className="row row--align-center">
-          {imageLeft && img}
-          <div className="col col--7">
-            <h2>{title}</h2>
-            <p>{children}</p>
-          </div>
-          {!imageLeft && img}
+        <h2 className="home-section__title">Two ways to use bitcoin-s</h2>
+        <div className="row">
+          <Path
+            icon={<ServerIcon />}
+            title="Run the wallet server"
+            links={[
+              ["Quickstart", "/docs/quickstart"],
+              ["gRPC API reference", "/docs/applications/grpc"],
+              ["Configuration", "/docs/config/configuration"],
+            ]}
+          >
+            One application that syncs the chain, manages an HD wallet and executes DLCs.
+            Control it with <code>bitcoin-s-cli-grpc</code>, or generate a gRPC client for
+            your own stack in any language.
+          </Path>
+          <Path
+            icon={<LibraryIcon />}
+            title="Build with the libraries"
+            links={[
+              ["Install the libraries", "/docs/getting-started#library-jars"],
+              ["Core module", "/docs/core/core-intro"],
+              ["Scaladoc", "pathname:///api/org/bitcoins"],
+            ]}
+          >
+            Loosely coupled Scala modules on Maven Central: protocol data structures,
+            cryptography, a light client, a wallet, and typed clients for{" "}
+            <code>bitcoind</code>, Eclair and LND. Use one, or all of them.
+          </Path>
         </div>
       </div>
     </section>
   );
 }
 
-function Showcase() {
-  const pinned = users.filter((user) => user.pinned);
+const features = [
+  {
+    icon: <NodeIcon />,
+    title: "Neutrino light client",
+    to: "/docs/node/node",
+    text: "Sync with BIP 157/158 compact block filters from any peer that serves them, or use your own bitcoind as the backend.",
+  },
+  {
+    icon: <WalletIcon />,
+    title: "HD wallet",
+    to: "/docs/wallet/wallet",
+    text: "BIP 32/39/44/49/84 accounts, PSBT signing, RBF and CPFP fee bumping, address and UTXO tagging, rescans and backups.",
+  },
+  {
+    icon: <ContractIcon />,
+    title: "Discreet Log Contracts",
+    to: "/docs/wallet/dlc",
+    text: "Offer, accept, sign and execute DLCs with peers over Tor, and run your own oracle to attest to outcomes.",
+  },
+  {
+    icon: <ApiIcon />,
+    title: "Typed gRPC API",
+    to: "/docs/applications/grpc",
+    text: "Protobuf services for the wallet, chain, node and DLCs, served over TLS with password authentication.",
+  },
+  {
+    icon: <KeyIcon />,
+    title: "Modern cryptography",
+    to: "/docs/crypto/crypto-intro",
+    text: "ECDSA and BIP 340 Schnorr signatures, MuSig, FROST and adaptor signatures, backed by libsecp256k1.",
+  },
+  {
+    icon: <PlugIcon />,
+    title: "Typed RPC clients",
+    to: "/docs/rpc/rpc-clients-intro",
+    text: "Clients for bitcoind, Eclair and LND that return bitcoin-s data structures instead of raw JSON and hex.",
+  },
+];
+
+function Features() {
   return (
-    <section className="container margin-vert--xl text--center">
-      <h2>Who is using Bitcoin-S?</h2>
-      <p>
-        Bitcoin-S is used in production applications, by both small and large
-        companies
-      </p>
-      <div className="logos">
-        {pinned.map((user) => (
-          <a href={user.infoLink} key={user.infoLink}>
-            <img src={useBaseUrl(user.image)} alt={user.caption} title={user.caption} />
-          </a>
-        ))}
+    <section className="home-section home-section--shaded">
+      <div className="container">
+        <h2 className="home-section__title">What's in the box</h2>
+        <div className="home-features">
+          {features.map((feature) => (
+            <Link className="home-feature" to={feature.to} key={feature.title}>
+              <div className="home-icon">{feature.icon}</div>
+              <h3>{feature.title}</h3>
+              <p>{feature.text}</p>
+            </Link>
+          ))}
+        </div>
       </div>
-      <Link className="button button--primary button--outline" to="/users">
-        Read more
-      </Link>
+    </section>
+  );
+}
+
+function Users() {
+  return (
+    <section className="home-section home-users">
+      <div className="container">
+        <p className="home-users__label">Used in production by</p>
+        <div className="home-users__logos">
+          {users.map((user) => (
+            <a href={user.infoLink} key={user.infoLink}>
+              <img src={useBaseUrl(user.image)} alt={user.caption} title={user.caption} />
+            </a>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function GetInvolved() {
+  return (
+    <section className="home-cta">
+      <div className="container home-cta__inner">
+        <div>
+          <h2>Built in the open</h2>
+          <p>
+            Bitcoin-S is MIT licensed and developed on GitHub. Questions, bug reports and pull
+            requests are all welcome.
+          </p>
+        </div>
+        <div className="home-cta__buttons">
+          <Link className="button button--lg home-button--accent" to="/community">
+            Join the community
+          </Link>
+          <Link className="button button--lg home-button--ghost" to="/docs/contributing">
+            Contribute
+          </Link>
+        </div>
+      </div>
     </section>
   );
 }
@@ -117,43 +252,16 @@ function Showcase() {
 export default function Home() {
   const { siteConfig } = useDocusaurusContext();
   return (
-    <Layout title={siteConfig.tagline} description={siteConfig.tagline}>
+    <Layout
+      title="Bitcoin infrastructure for the JVM"
+      description={siteConfig.tagline}
+    >
       <Hero />
       <main>
+        <Paths />
         <Features />
-        <Split
-          shaded
-          image="img/undraw_monitor.svg"
-          title="Construct and sign bitcoin transactions"
-        >
-          We provide solid APIs for constructing and signing transactions. From
-          small-scale 1-in 2-out transactions, to custom logic powering exchange
-          withdrawals, we've got you covered. Check out our{" "}
-          <Link to="/docs/core/txbuilder">
-            <code>TxBuilder</code> example
-          </Link>{" "}
-          to see how.
-        </Split>
-        <Split imageLeft image="img/undraw_target_kriv.svg" title="Super-powered RPC clients">
-          Use our RPC clients for <code>bitcoind</code>/Bitcoin Core and Eclair,
-          and get powerful static typing baked into your RPC calls. All returned
-          values you get from <code>bitcoind</code> and Eclair are converted
-          into native Bitcoin/Lightning data structures for you. Is that raw
-          hex string you've been passing around a transaction or a Lightning
-          invoice? With Bitcoin-S you get both confidence in your code{" "}
-          <em>and</em> powerful methods available on your data
-        </Split>
-        <Split
-          shaded
-          image="img/undraw_Security_on_s9ym.svg"
-          title="Battle tested, high quality code"
-        >
-          Bitcoin-S is used in production today, facilitating transactions and
-          systems handling millions of dollars each day. It has a very high
-          degree of code coverage, with unit tests, property based tests and
-          integration tests.
-        </Split>
-        <Showcase />
+        <Users />
+        <GetInvolved />
       </main>
     </Layout>
   );

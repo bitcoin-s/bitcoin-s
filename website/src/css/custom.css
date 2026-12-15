@@ -1,6 +1,6 @@
-@import url("https://fonts.googleapis.com/css?family=Montserrat:500&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&display=swap");
 
-/* bitcoin-s teal, #1f7a8c, and its shades */
+/* bitcoin-s teal for links and UI, the logo's red-orange as an accent */
 :root {
   --ifm-color-primary: #1f7a8c;
   --ifm-color-primary-dark: #1c6e7e;
@@ -9,9 +9,18 @@
   --ifm-color-primary-light: #22869a;
   --ifm-color-primary-lighter: #248ca1;
   --ifm-color-primary-lightest: #289fb6;
-  --ifm-heading-font-family: "Montserrat", sans-serif;
-  --ifm-heading-font-weight: 500;
-  --ifm-code-font-size: 95%;
+  --ifm-heading-font-family: "Montserrat", system-ui, sans-serif;
+  --ifm-heading-font-weight: 600;
+  --ifm-code-font-size: 92%;
+  --ifm-navbar-shadow: none;
+  --bitcoins-accent: #ed5039;
+  --bitcoins-accent-dark: #d63f29;
+  --bitcoins-hero-bg: #0f2a31;
+  --bitcoins-hero-bg-2: #134652;
+  --bitcoins-card-border: var(--ifm-color-emphasis-200);
+  --bitcoins-card-bg: var(--ifm-background-surface-color);
+  --bitcoins-shaded-bg: #f4f8f9;
+  --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.08);
 }
 
 [data-theme="dark"] {
@@ -22,83 +31,466 @@
   --ifm-color-primary-light: #64bccd;
   --ifm-color-primary-lighter: #6ec0d0;
   --ifm-color-primary-lightest: #8dcdda;
+  --ifm-background-color: #0e1417;
+  --ifm-background-surface-color: #141c20;
+  --bitcoins-card-border: #24323a;
+  --bitcoins-shaded-bg: #111a1e;
+  --docusaurus-highlighted-code-line-bg: rgba(255, 255, 255, 0.1);
 }
 
-/* home page */
-.hero--bitcoins {
-  background: #1f7a8c;
-  color: #f9f9f9;
-  padding: 3rem 1rem;
-  text-align: center;
+.navbar {
+  border-bottom: 1px solid var(--ifm-color-emphasis-200);
 }
 
-.hero__logo {
-  max-width: 400px;
-  width: 80%;
-  margin-bottom: 1rem;
+.navbar__title {
+  font-family: var(--ifm-heading-font-family);
+  font-weight: 600;
 }
 
-.hero--bitcoins .hero__title {
-  font-size: 2rem;
+/* GitHub icon in the navbar */
+.header-github-link::before {
+  content: "";
+  width: 22px;
+  height: 22px;
+  display: flex;
+  background-color: var(--ifm-navbar-link-color);
+  mask: url("data:image/svg+xml,%3Csvg viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12'/%3E%3C/svg%3E") no-repeat center / contain;
+}
+
+.header-github-link:hover::before {
+  background-color: var(--ifm-color-primary);
+}
+
+/* ---------- home page ---------- */
+
+.home-hero {
+  background:
+    radial-gradient(ellipse at 85% 10%, rgba(237, 80, 57, 0.18), transparent 55%),
+    linear-gradient(160deg, var(--bitcoins-hero-bg) 0%, var(--bitcoins-hero-bg-2) 100%);
+  color: #eef5f6;
+  padding: 5rem 0 5.5rem;
+}
+
+.home-hero__inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 3.5rem;
+  align-items: center;
+}
+
+.home-hero__logo {
+  height: 44px;
+  margin-bottom: 1.75rem;
+}
+
+.home-hero__title {
+  font-size: clamp(2.2rem, 4.5vw, 3.3rem);
+  line-height: 1.1;
+  margin-bottom: 1.25rem;
+  color: #fff;
+  letter-spacing: -0.01em;
+}
+
+.home-hero__lead {
+  font-size: 1.2rem;
+  line-height: 1.6;
+  color: #c4d8dc;
+  margin-bottom: 2rem;
+  max-width: 34rem;
+}
+
+.home-hero__ctas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
   margin-bottom: 1.5rem;
 }
 
-.feature {
-  text-align: center;
-  margin-bottom: 2rem;
+.home-hero__meta {
+  font-size: 0.9rem;
+  color: #9fb9bf;
+  margin: 0;
 }
 
-.feature__image {
-  height: 150px;
+.home-hero__meta a {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.home-button--accent {
+  background: var(--bitcoins-accent);
+  border-color: var(--bitcoins-accent);
+  color: #fff;
+}
+
+.home-button--accent:hover {
+  background: var(--bitcoins-accent-dark);
+  border-color: var(--bitcoins-accent-dark);
+  color: #fff;
+}
+
+.home-button--ghost {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  color: #fff;
+}
+
+.home-button--ghost:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: #fff;
+  color: #fff;
+}
+
+/* the hero's code sample */
+.code-tabs {
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0a1a1f;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.code-tabs__bar {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.6rem 0.75rem 0;
+  background: #0a1a1f;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.code-tabs__tab {
+  font: inherit;
+  font-size: 0.85rem;
+  color: #8fa9ae;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 0.4rem 0.75rem 0.6rem;
+  cursor: pointer;
+}
+
+.code-tabs__tab:hover {
+  color: #fff;
+}
+
+.code-tabs__tab--active {
+  color: #fff;
+  border-bottom-color: var(--bitcoins-accent);
+}
+
+.code-tabs__pre {
+  margin: 0;
+  border-radius: 0;
+  padding: 1.25rem 1.5rem;
+  min-height: 15rem;
+  font-size: 0.85rem;
+  line-height: 1.7;
+  background: #0a1a1f !important;
+  overflow-x: auto;
+}
+
+/* the footer in the brand's dark teal */
+.footer--dark {
+  --ifm-footer-background-color: var(--bitcoins-hero-bg);
+}
+
+/* sections */
+.home-section {
+  padding: 5rem 0;
+}
+
+.home-section--shaded {
+  background: var(--bitcoins-shaded-bg);
+}
+
+.home-section__title {
+  text-align: center;
+  font-size: 2rem;
+  margin-bottom: 2.5rem;
+}
+
+.home-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  color: var(--ifm-color-primary);
+  background: rgba(31, 122, 140, 0.1);
   margin-bottom: 1rem;
 }
 
-.split {
-  padding: 3rem 0;
+[data-theme="dark"] .home-icon {
+  background: rgba(79, 179, 199, 0.12);
 }
 
-.split--shaded {
-  background: var(--ifm-color-emphasis-100);
+.home-path-col {
+  margin-bottom: 1.5rem;
 }
 
-.split__image img {
-  max-height: 250px;
-  width: 100%;
+.home-path {
+  height: 100%;
+  padding: 2rem;
+  border: 1px solid var(--bitcoins-card-border);
+  border-radius: 14px;
+  background: var(--bitcoins-card-bg);
 }
 
-.logos {
+.home-path h3 {
+  font-size: 1.4rem;
+}
+
+.home-path__links {
+  list-style: none;
+  padding: 0;
+  margin: 1.25rem 0 0;
+}
+
+.home-path__links li {
+  margin-bottom: 0.4rem;
+  font-weight: 600;
+}
+
+.home-features {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+
+.home-feature {
+  display: block;
+  padding: 1.75rem;
+  border: 1px solid var(--bitcoins-card-border);
+  border-radius: 14px;
+  background: var(--bitcoins-card-bg);
+  color: inherit;
+  transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
+}
+
+.home-feature:hover {
+  color: inherit;
+  text-decoration: none;
+  border-color: var(--ifm-color-primary);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 30px rgba(15, 42, 49, 0.08);
+}
+
+.home-feature h3 {
+  font-size: 1.15rem;
+  margin-bottom: 0.5rem;
+}
+
+.home-feature p {
+  margin: 0;
+  color: var(--ifm-color-emphasis-700);
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+.home-users {
+  padding: 3.5rem 0;
+  text-align: center;
+}
+
+.home-users__label {
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ifm-color-emphasis-600);
+  margin-bottom: 1.75rem;
+}
+
+.home-users__logos {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  align-items: flex-start;
-  gap: 2rem;
-  margin: 2rem 0;
-}
-
-.logos img {
-  max-height: 80px;
-  max-width: 200px;
-}
-
-/* help and users pages */
-.help__image {
-  display: block;
-  max-height: 200px;
-  margin: 1em auto;
-}
-
-.user {
-  display: flex;
-  flex-direction: column;
   align-items: center;
-  max-width: 15em;
-  text-align: center;
+  gap: 3.5rem;
 }
 
-.showcaseSection p {
-  text-align: justify;
+.home-users__logos img {
+  max-height: 44px;
+  max-width: 190px;
+  filter: grayscale(1);
+  opacity: 0.75;
+  transition: filter 0.15s, opacity 0.15s;
 }
 
-.showcaseSection .user p {
-  text-align: center;
+.home-users__logos a:hover img {
+  filter: none;
+  opacity: 1;
+}
+
+[data-theme="dark"] .home-users__logos img {
+  filter: grayscale(1) invert(1) brightness(1.4);
+}
+
+[data-theme="dark"] .home-users__logos a:hover img {
+  filter: none;
+}
+
+.home-cta {
+  background: linear-gradient(160deg, var(--bitcoins-hero-bg) 0%, var(--bitcoins-hero-bg-2) 100%);
+  color: #eef5f6;
+  padding: 4rem 0;
+}
+
+.home-cta__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+}
+
+.home-cta h2 {
+  color: #fff;
+  font-size: 1.8rem;
+  margin-bottom: 0.5rem;
+}
+
+.home-cta p {
+  color: #c4d8dc;
+  margin: 0;
+  max-width: 36rem;
+}
+
+.home-cta__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+@media (max-width: 996px) {
+  .home-hero {
+    padding: 3rem 0 3.5rem;
+  }
+
+  .home-hero__inner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.5rem;
+  }
+
+  .home-features {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .home-section {
+    padding: 3.5rem 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .home-features {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-users__logos {
+    gap: 2rem;
+  }
+}
+
+/* ---------- standalone pages ---------- */
+
+.page {
+  max-width: 960px;
+}
+
+.page h2 {
+  margin-top: 3rem;
+}
+
+.page__lead {
+  font-size: 1.15rem;
+  color: var(--ifm-color-emphasis-700);
+}
+
+.community-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+
+@media (max-width: 640px) {
+  .community-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+.download-grid,
+.community-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1.25rem;
+  margin: 1.5rem 0;
+}
+
+.download-card,
+.community-card {
+  display: block;
+  padding: 1.5rem;
+  border: 1px solid var(--bitcoins-card-border);
+  border-radius: 12px;
+  background: var(--bitcoins-card-bg);
+  color: inherit;
+}
+
+.download-card h3,
+.community-card h3 {
+  margin-bottom: 0.4rem;
+}
+
+.download-card p,
+.community-card p {
+  color: var(--ifm-color-emphasis-700);
+  font-size: 0.95rem;
+}
+
+.community-card p {
+  margin: 0;
+}
+
+.community-card:hover {
+  color: inherit;
+  text-decoration: none;
+  border-color: var(--ifm-color-primary);
+}
+
+.download-card__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.download-card__note {
+  margin: 0;
+  font-style: italic;
+}
+
+.community-users {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 2rem;
+  margin: 1.5rem 0;
+}
+
+.community-user img {
+  max-height: 48px;
+  max-width: 200px;
+  margin-bottom: 0.75rem;
+}
+
+.community-user p {
+  font-size: 0.95rem;
+  color: var(--ifm-color-emphasis-700);
+}
+
+[data-theme="dark"] .community-user img {
+  filter: grayscale(1) invert(1) brightness(1.4);
+}
+
+/* left-align table headers in the docs */
+.markdown table th {
+  text-align: left;
 }
