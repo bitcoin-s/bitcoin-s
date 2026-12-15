@@ -2730,6 +2730,7 @@ object CliCommand {
 
   case class DecodeAttestments(sigs: OracleAttestmentV0TLV)
       extends AppServerCliCommand
+      with CliGrpcCommand
 
   sealed trait AcceptDLCCliCommand extends AppServerCliCommand
 

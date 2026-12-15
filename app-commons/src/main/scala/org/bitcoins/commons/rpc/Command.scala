@@ -511,6 +511,7 @@ case class CreateMultisig(
     addressType: AddressType
 ) extends CliCommand
     with AppServerCliCommand
+    with CliGrpcCommand
 
 object CreateMultisig extends ServerJsonModels {
 
@@ -552,6 +553,7 @@ object CreateMultisig extends ServerJsonModels {
 case class CombinePSBTs(psbts: Seq[PSBT])
     extends CliCommand
     with AppServerCliCommand
+    with CliGrpcCommand
 
 object CombinePSBTs extends ServerJsonModels {
 
@@ -568,6 +570,7 @@ object CombinePSBTs extends ServerJsonModels {
 case class JoinPSBTs(psbts: Seq[PSBT])
     extends CliCommand
     with AppServerCliCommand
+    with CliGrpcCommand
 
 object JoinPSBTs extends ServerJsonModels {
 
@@ -578,7 +581,10 @@ object JoinPSBTs extends ServerJsonModels {
   }
 }
 
-case class FinalizePSBT(psbt: PSBT) extends CliCommand with AppServerCliCommand
+case class FinalizePSBT(psbt: PSBT)
+    extends CliCommand
+    with AppServerCliCommand
+    with CliGrpcCommand
 
 object FinalizePSBT extends ServerJsonModels {
 
@@ -595,6 +601,7 @@ object FinalizePSBT extends ServerJsonModels {
 case class ExtractFromPSBT(psbt: PSBT)
     extends CliCommand
     with AppServerCliCommand
+    with CliGrpcCommand
 
 object ExtractFromPSBT extends ServerJsonModels {
 
@@ -611,6 +618,7 @@ object ExtractFromPSBT extends ServerJsonModels {
 case class ConvertToPSBT(tx: Transaction)
     extends CliCommand
     with AppServerCliCommand
+    with CliGrpcCommand
 
 object ConvertToPSBT extends ServerJsonModels {
 
@@ -644,6 +652,7 @@ object GetBlockHeader extends ServerJsonModels {
 case class DecodeRawTransaction(tx: Transaction)
     extends CliCommand
     with AppServerCliCommand
+    with CliGrpcCommand
 
 object DecodeRawTransaction extends ServerJsonModels {
 
@@ -663,7 +672,10 @@ object DecodeRawTransaction extends ServerJsonModels {
   }
 }
 
-case class DecodePSBT(psbt: PSBT) extends CliCommand with AppServerCliCommand
+case class DecodePSBT(psbt: PSBT)
+    extends CliCommand
+    with AppServerCliCommand
+    with CliGrpcCommand
 
 object DecodePSBT extends ServerJsonModels {
 
@@ -684,7 +696,10 @@ object DecodePSBT extends ServerJsonModels {
   }
 }
 
-case class AnalyzePSBT(psbt: PSBT) extends CliCommand with AppServerCliCommand
+case class AnalyzePSBT(psbt: PSBT)
+    extends CliCommand
+    with AppServerCliCommand
+    with CliGrpcCommand
 
 object AnalyzePSBT extends ServerJsonModels {
 
@@ -995,6 +1010,7 @@ object CreateDLCOffer extends ServerJsonModels {
 case class DecodeContractInfo(contractInfo: ContractInfoV0TLV)
     extends CliCommand
     with AppServerCliCommand
+    with CliGrpcCommand
 
 object DecodeContractInfo extends ServerJsonModels {
 
@@ -1021,6 +1037,7 @@ object DecodeContractInfo extends ServerJsonModels {
 case class DecodeOffer(offer: DLCOfferTLV)
     extends CliCommand
     with AppServerCliCommand
+    with CliGrpcCommand
 
 object DecodeOffer extends ServerJsonModels {
 
@@ -1055,6 +1072,7 @@ object DecodeOffer extends ServerJsonModels {
 case class DecodeAnnouncement(announcement: OracleAnnouncementTLV)
     extends CliCommand
     with AppServerCliCommand
+    with CliGrpcCommand
 
 object DecodeAnnouncement extends ServerJsonModels {
 
