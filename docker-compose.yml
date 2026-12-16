@@ -17,7 +17,7 @@ services:
       BITCOIN_S_DLCNODE_TOR_CONTROL: "tor:9051"
       BITCOIN_S_DLCNODE_TOR_PASSWORD: "topsecret"
       BITCOIN_S_DLCNODE_TOR_TARGETS: "walletserver:2862"
-      BITCOIN_S_SERVER_RPC_PASSWORD: $APP_PASSWORD
+      BITCOIN_S_SERVER_RPC_PASSWORD: ${APP_PASSWORD:?set APP_PASSWORD to the password for the gRPC API}
       DISABLE_JLINK: "1"
     ports:
       # the gRPC API, only reachable from this machine. BITCOIN_S_GRPC_PORT
