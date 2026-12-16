@@ -1,108 +1,185 @@
 ![Bitcoin-S logo](website/static/img/bitcoin-s-dark-logo.png)
-[![Build Status](https://github.com/bitcoin-s/bitcoin-s/workflows/Release/badge.svg)](https://github.com/bitcoin-s/bitcoin-s/actions) [![Coverage Status](https://coveralls.io/repos/github/bitcoin-s/bitcoin-s/badge.svg?branch=master)](https://coveralls.io/github/bitcoin-s/bitcoin-s?branch=master) [![Maven Central](https://img.shields.io/badge/Maven%20Central-1.9.11-brightgreen.svg)](https://mvnrepository.com/artifact/org.bitcoin-s) [![Gitter chat](https://badges.gitter.im/gitterHQ/gitter.png)](https://gitter.im/bitcoin-s-core)
 
-Feature-rich toolkit for making Bitcoin and Lightning applications on the JVM.
+[![Release](https://github.com/bitcoin-s/bitcoin-s/actions/workflows/release.yml/badge.svg)](https://github.com/bitcoin-s/bitcoin-s/actions/workflows/release.yml)
+[![Maven Central](https://img.shields.io/maven-central/v/org.bitcoin-s/bitcoin-s-core_2.13?label=Maven%20Central)](https://mvnrepository.com/artifact/org.bitcoin-s)
+[![Coverage Status](https://coveralls.io/repos/github/bitcoin-s/bitcoin-s/badge.svg?branch=master)](https://coveralls.io/github/bitcoin-s/bitcoin-s?branch=master)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-For a complete guide on how to get started with Bitcoin-S, see our website at [Bitcoin-S.org](https://bitcoin-s.org).
+Bitcoin infrastructure for the JVM, written in Scala. You can use bitcoin-s in two ways:
 
-### Contents
+- **Run the server.** A self-hosted wallet server that syncs the chain with a Neutrino light
+  client (or your own `bitcoind`), manages an HD wallet and executes Discreet Log Contracts. You
+  control it through a gRPC API.
+- **Use the libraries.** The server is built from loosely coupled modules on Maven Central, from
+  Bitcoin data structures and cryptography up to the wallet itself. Add the ones you need to your
+  own application.
 
-- [Running bitcoin-s](#running-bitcoin-s)
-- [Getting setup (developers)](#getting-setup-developers)
-- [Adding bitcoin-s to your library](#adding-bitcoin-s-to-your-library)
-- [Docker images](#docker-images)
+Documentation lives at **[bitcoin-s.org](https://bitcoin-s.org)**.
+
+## Contents
+
+- [Run the server](#run-the-server)
+- [Use the libraries](#use-the-libraries)
+- [Features](#features)
+- [Build from source](#build-from-source)
+- [Repository layout](#repository-layout)
 - [Contributing](#contributing)
-- [Good first issues](#good-first-issues)
+- [Getting help](#getting-help)
 - [License](#license)
 
-### Running bitcoin-s
+## Run the server
 
-#### Docker
+1. Download `bitcoin-s-server` and `bitcoin-s-cli-grpc` for your platform from the
+   [latest release](https://github.com/bitcoin-s/bitcoin-s/releases/latest) and unzip them. Each
+   zip bundles the Java runtime it needs.
+2. Set a password for the API in `~/.bitcoin-s/bitcoin-s.conf`:
 
-In this repo, you can just run
+   ```
+   bitcoin-s {
+     network = mainnet # mainnet, testnet3, signet or regtest
+     server.password = "change-me"
+   }
+   ```
 
-```
-APP_PASSWORD=topsecret docker compose up
-```
+3. Start the server, then talk to it from another terminal:
 
-which will spin up a docker environment that starts syncing the backend and will allow you to visit
-the web frontend of the wallet at `localhost:3002`
+   ```bash
+   ./bitcoin-s-server-linux-<version>/bin/bitcoin-s-server
 
-### Getting setup (developers)
+   CLI=./bitcoin-s-cli-grpc-linux-<version>/bin/bitcoin-s-cli-grpc
+   $CLI getblockcount --password change-me
+   $CLI getnewaddress --password change-me
+   ```
 
-For a complete guide on how to get setup with bitcoin-s, see our [Getting setup](https://bitcoin-s.org/docs/getting-setup).
+The gRPC API listens on `127.0.0.1:10000` over TLS, using a certificate the server generates at
+`~/.bitcoin-s/tls.cert`. The services are plain protobuf
+([`app/grpc-api/src/main/protobuf`](app/grpc-api/src/main/protobuf)), so you can generate a
+client in any language.
 
-This link is intended for setting up development of bitcoin-s. If you want to just install bitcoin-s rather than develop, see **Getting started** above.
+> `bitcoin-s-cli-grpc` ships in releases after 1.9.12. Until then, build it from source with
+> `sbt cliGrpc/stage`; it ends up in `app/cli-grpc/target/universal/stage/bin`.
 
-### Adding bitcoin-s to your library
+See the [Quickstart](https://bitcoin-s.org/docs/quickstart) for the details, and the
+[gRPC API](https://bitcoin-s.org/docs/applications/grpc) for every service.
 
-The latest release of bitcoin-s is `1.9.12`, here is how you can use the dependencies in your projects:
+Docker images of the server and the oracle server are published to Docker Hub
+([`bitcoinscala/bitcoin-s-server`](https://hub.docker.com/r/bitcoinscala/bitcoin-s-server),
+[`bitcoinscala/bitcoin-s-oracle-server`](https://hub.docker.com/r/bitcoinscala/bitcoin-s-oracle-server))
+for every release and every merge to master.
 
-```
-libraryDependencies += "org.bitcoin-s" % "bitcoin-s-secp256k1jni" % "1.9.12"
+## Use the libraries
 
+Every module is published to Maven Central under `org.bitcoin-s`, for Scala 2.13:
+
+```scala
 libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-core" % "1.9.12"
-
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-crypto" % "1.9.12"
-
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-chain" % "1.9.12"
-
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-dlc-oracle" % "1.9.12"
-
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-app-commons" % "1.9.12"
-
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-db-commons" % "1.9.12"
-
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-fee-provider" % "1.9.12"
-
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-bitcoind-rpc" % "1.9.12"
-
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-eclair-rpc" % "1.9.12"
-
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-lnd-rpc" % "1.9.12"
-
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-key-manager" % "1.9.12"
-
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-node" % "1.9.12"
-
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-dlc-node" % "1.9.12"
-
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-wallet" % "1.9.12"
-
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-dlc-wallet" % "1.9.12"
-
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-testkit-core" % "1.9.12"
-
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-testkit" % "1.9.12"
-
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-zmq" % "1.9.12"
-
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-tor" % "1.9.12"
-
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-cli" % "1.9.12"
-
 ```
 
-#### Docker images
+| Module | What it gives you |
+|---|---|
+| `bitcoin-s-crypto` | Keys, ECDSA and BIP 340 Schnorr signatures, MuSig, FROST, adaptor signatures |
+| `bitcoin-s-core` | Transactions, scripts, addresses, HD keys, PSBTs, transaction building, the script interpreter, DLC messages |
+| `bitcoin-s-secp256k1jni` | JNI bindings to libsecp256k1 |
+| `bitcoin-s-chain` | Block header and compact filter validation and storage |
+| `bitcoin-s-node` | The Neutrino (BIP 157/158) P2P light client |
+| `bitcoin-s-wallet`, `bitcoin-s-dlc-wallet` | The HD wallet and its DLC extension |
+| `bitcoin-s-dlc-oracle` | Oracle announcement and attestation signing |
+| `bitcoin-s-key-manager` | BIP 39 seed storage and key derivation |
+| `bitcoin-s-bitcoind-rpc`, `bitcoin-s-eclair-rpc`, `bitcoin-s-lnd-rpc` | Typed RPC clients that return bitcoin-s data structures |
+| `bitcoin-s-fee-provider` | Fee rate estimates from public APIs |
+| `bitcoin-s-testkit` | Fixtures and generators for testing against regtest nodes |
 
-We publish docker images to docker hub on every PR merge and tag on github.
-You can obtain the images for both the app server and oracle server on these
-docker hub repos
+For example, a native SegWit address:
 
-[bitcoin-s docker hub repo](https://hub.docker.com/r/bitcoinscala/bitcoin-s-server/tags?page=1&ordering=last_updated)
+```scala
+import org.bitcoins.core.config.MainNet
+import org.bitcoins.core.protocol.Bech32Address
+import org.bitcoins.core.protocol.script.P2WPKHWitnessSPKV0
+import org.bitcoins.crypto.ECPrivateKey
 
-[oracle-server docker hub repo](https://hub.docker.com/r/bitcoinscala/bitcoin-s-oracle-server/tags?page=1&ordering=last_updated)
+val privKey = ECPrivateKey.freshPrivateKey
+val address = Bech32Address(P2WPKHWitnessSPKV0(privKey.publicKey), MainNet)
+```
 
-### Contributing
+[Installation](https://bitcoin-s.org/docs/getting-started) lists every module and how to use
+snapshot builds of master.
 
-Bitcoin-S is an open source project where anyone is welcome to contribute. All contributions are encouraged and appreciated, whether that is code, testing, documentation or something else entirely.
+## Features
 
-See [here](https://bitcoin-s.org/docs/contributing) for more information.
+- **Neutrino light client.** Sync with compact block filters from any peer that serves them, or
+  use your own `bitcoind` as the backend.
+- **HD wallet.** BIP 32/39/44/49/84 accounts, PSBT signing, RBF and CPFP fee bumping, address and
+  UTXO tagging, rescans and backups.
+- **Discreet Log Contracts.** Offer, accept, sign and execute DLCs with peers over Tor, and run
+  your own oracle to attest to outcomes.
+- **gRPC API.** Protobuf services for the wallet, chain, node and DLCs, over TLS with password
+  authentication.
+- **Cryptography.** ECDSA and Schnorr signatures, MuSig, FROST and adaptor signatures, backed by
+  libsecp256k1.
+- **Typed RPC clients.** Clients for `bitcoind`, Eclair and LND.
 
-### Good first issues
+## Build from source
 
-[Here](https://github.com/bitcoin-s/bitcoin-s/issues?q=is%3Aopen+is%3Aissue+label%3A%22good+first+issue%22) is a list of good first issues that contain bugs which have a relatively limited scope. This is a great place to get started, gain experience, and get familiar with the bitcoin-s contribution process.
+You need a JDK (CI uses Java 25) and [sbt](https://www.scala-sbt.org/). Clone with submodules,
+since libsecp256k1 is one:
 
-### License
+```bash
+git clone --recurse-submodules https://github.com/bitcoin-s/bitcoin-s.git
+cd bitcoin-s
+sbt compile
+```
 
-Bitcoin-s is MIT licensed, as found in the [LICENSE](LICENSE) file.
+Common tasks:
+
+```bash
+sbt appServer/stage                # the server, in app/server/target/universal/stage
+sbt cliGrpc/stage                  # the gRPC CLI, in app/cli-grpc/target/universal/stage
+sbt walletTest/test                # the tests of one module
+sbt "coreTestJVM/testOnly *Bech32Test"
+sbt scalafmtAll                    # format the code; CI checks this
+sbt docs/mdoc                      # compile the docs in docs/ for the website
+```
+
+sbt project ids are the camelCase form of the module directory (`wallet-test` is `walletTest`).
+`crypto`, `core`, `async-utils` and their tests also build for Scala.js, so their JVM projects
+have a `JVM` suffix, such as `coreTestJVM`. Modules whose tests run against `bitcoind` or Eclair
+download those binaries before `test`; before a `testOnly`, run `sbt bitcoindRpc/downloadBitcoind`
+(or `eclairRpc/downloadEclair`) once yourself.
+
+[Development setup](https://bitcoin-s.org/docs/getting-setup) has the full setup, including
+Scala.js and IDE configuration.
+
+## Repository layout
+
+Dependencies flow downward: lower modules never depend on higher ones.
+
+| Directory | Contents |
+|---|---|
+| `crypto`, `secp256k1jni` | Cryptographic primitives and the libsecp256k1 bindings |
+| `core` | Bitcoin protocol data structures, serialization and the script interpreter. No I/O. |
+| `app-commons`, `db-commons`, `key-manager` | Configuration, database access (Slick and Flyway), seed storage |
+| `chain`, `node`, `wallet`, `dlc-wallet`, `dlc-oracle`, `dlc-node`, `fee-provider`, `tor`, `zmq`, `esplora` | The domain modules |
+| `bitcoind-rpc`, `eclair-rpc`, `lnd-rpc`, `clightning-rpc` | RPC clients |
+| `app/server`, `app/oracle-server` | The wallet server and the oracle server |
+| `app/grpc-api`, `app/server-grpc`, `app/cli-grpc` | The gRPC protobuf definitions, the server's implementation, and the CLI |
+| `testkit`, `testkit-core` | Test fixtures; each module's tests live in `<module>-test` |
+| `docs`, `website` | Documentation and the [bitcoin-s.org](https://bitcoin-s.org) site |
+
+## Contributing
+
+Code, tests, documentation and bug reports are all welcome. Read the
+[contributing guide](https://bitcoin-s.org/docs/contributing), then have a look at the
+[good first issues](https://github.com/bitcoin-s/bitcoin-s/issues?q=is%3Aopen+is%3Aissue+label%3A%22good+first+issue%22).
+
+To report a security vulnerability, follow the [security policy](https://bitcoin-s.org/docs/security)
+instead of opening a public issue.
+
+## Getting help
+
+- [GitHub Discussions](https://github.com/bitcoin-s/bitcoin-s/discussions), for questions and ideas
+- [GitHub issues](https://github.com/bitcoin-s/bitcoin-s/issues)
+- [Gitter](https://gitter.im/bitcoin-s-core)
+
+## License
+
+Bitcoin-S is MIT licensed; see [LICENSE](LICENSE).
