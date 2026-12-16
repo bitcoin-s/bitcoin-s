@@ -746,7 +746,7 @@ object BitcoinSServerMain extends BitcoinSAppScalaDaemon {
 
   val m = new BitcoinSServerMain(serverCmdLineArgs)
 
-  m.run()
+  m.runOrExit()
 
   sys.addShutdownHook {
     logger.info(

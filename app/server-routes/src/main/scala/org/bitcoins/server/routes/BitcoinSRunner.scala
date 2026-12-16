@@ -33,6 +33,20 @@ trait BitcoinSRunner[T] extends StartStopAsync[T] with BitcoinSLogger {
 
     runner
   }
+
+  /** [[run]], but exit the JVM with status 1 if startup fails. For the main
+    * method of an application, so that a server that failed to start (for
+    * example, because its gRPC server couldn't bind) stops instead of running
+    * half started.
+    */
+  final def runOrExit(): Future[T] = {
+    val runner = run()
+    runner.failed.foreach { _ =>
+      // run() has logged the error
+      sys.exit(1)
+    }(using scala.concurrent.ExecutionContext.Implicits.global)
+    runner
+  }
 }
 
 trait BitcoinSServerRunner[T] extends BitcoinSRunner[T] {
