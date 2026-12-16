@@ -39,7 +39,8 @@ trait BitcoinSServerMainBitcoindFixture
         cliConfig = Config(rpcPortOpt = Some(server.rpcPort),
                            rpcPassword = config.rpcPassword,
                            tlsCertOpt = None,
-                           noTls = false)
+                           noTls = false,
+                           rpcCookieFileOpt = None)
         _ = ConsoleCli.exec(CreateNewAccount(config.walletConf.defaultPurpose),
                             cliConfig)
         addresses = Vector

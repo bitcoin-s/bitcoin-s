@@ -2,6 +2,7 @@ package org.bitcoins.cli.grpc
 
 import io.grpc.{Status, StatusRuntimeException}
 import org.bitcoins.cli.Config
+import org.bitcoins.commons.util.RpcCookie
 import org.bitcoins.core.util.EnvUtil
 import org.bitcoins.commons.jsonmodels.{
   BitcoinSServerInfo,
@@ -44,6 +45,7 @@ import org.bitcoins.testkit.wallet.{
 }
 import org.scalatest.{Assertion, FutureOutcome}
 
+import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
 import scala.concurrent.{ExecutionContext, Future}
@@ -88,6 +90,51 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
       response =>
         assert(response == expected)
     }
+  }
+
+  it must "read the password from the cookie file when --password isn't given" in {
+    case clientServer =>
+      val cookie = FileUtil.tmpDir().toPath.resolve(RpcCookie.serverFileName)
+      Files.write(
+        cookie,
+        s"${RpcCookie.user}:$rpcPassword".getBytes(StandardCharsets.UTF_8))
+      ConsoleCliGrpc
+        .exec(
+          Vector(
+            "--rpcport",
+            clientServer.server.getPort.toString,
+            "--rpccookiefile",
+            cookie.toString,
+            "--tlscert",
+            clientServer.appConfig.grpcTlsCertPath.toString,
+            "getversion"
+          ))
+        .map { response =>
+          assert(response.contains("version"))
+        }
+  }
+
+  it must "explain how to authenticate when the cookie is wrong" in {
+    case clientServer =>
+      val cookie = FileUtil.tmpDir().toPath.resolve(RpcCookie.serverFileName)
+      Files.write(cookie,
+                  s"${RpcCookie.user}:wrong".getBytes(StandardCharsets.UTF_8))
+      ConsoleCliGrpc
+        .exec(
+          Vector(
+            "--rpcport",
+            clientServer.server.getPort.toString,
+            "--rpccookiefile",
+            cookie.toString,
+            "--tlscert",
+            clientServer.appConfig.grpcTlsCertPath.toString,
+            "getversion"
+          ))
+        .failed
+        .map { err =>
+          assert(err.getMessage.contains("--password"))
+          assert(err.getMessage.contains(cookie.toString))
+        }
   }
 
   it must "execute zipdatadir" in { case clientServer =>
@@ -699,8 +746,9 @@ class ConsoleCliGrpcTest extends ServerGrpcFixture {
           ))
         .failed
         .map { err =>
-          assert(err.isInstanceOf[StatusRuntimeException])
-          val grpcErr = err.asInstanceOf[StatusRuntimeException]
+          assert(err.getMessage == "Incorrect RPC password")
+          assert(err.getCause.isInstanceOf[StatusRuntimeException])
+          val grpcErr = err.getCause.asInstanceOf[StatusRuntimeException]
           assert(grpcErr.getStatus.getCode == Status.Code.UNAUTHENTICATED)
         }
   }

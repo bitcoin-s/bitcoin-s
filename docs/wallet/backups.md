@@ -15,10 +15,8 @@ To create a backup from the cli simply use the `zipdatadir` cli command.
 
 Example:
 
-In the commands below, `$PASSWORD` is the server's password: `bitcoin-s.server.password` in your `bitcoin-s.conf`.
-
 ```bash
-bitcoin-s-cli --password $PASSWORD zipdatadir "/path/to/save/zip/drive"
+bitcoin-s-cli zipdatadir "/path/to/save/zip/drive"
 ```
 
 This will create a `zip` archive at the given path that can be later used to restore from

@@ -28,7 +28,8 @@ class BitcoinSServerMainBitcoindTorTest
         cliConfig = Config(rpcPortOpt = Some(server.rpcPort),
                            rpcPassword = config.rpcPassword,
                            tlsCertOpt = None,
-                           noTls = false)
+                           noTls = false,
+                           rpcCookieFileOpt = None)
 
         info = ConsoleCli.exec(CliCommand.WalletInfo, cliConfig)
         balance = exec(GetBalance(isSats = true), cliConfig)

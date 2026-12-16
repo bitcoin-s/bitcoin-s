@@ -213,7 +213,7 @@ object ConsoleCliGrpc {
 
   // Global options that consume the following argument
   private val globalOptsWithArg: Set[String] =
-    Set("--host", "--rpcport", "--password", "--tlscert")
+    Set("--host", "--rpcport", "--password", "--rpccookiefile", "--tlscert")
 
   // scopt's cmd() requires the subcommand token to precede any global options.
   // This reorders args so leading global options are moved after the first
@@ -310,13 +310,14 @@ object ConsoleCliGrpc {
 
     val baseSettings = tls.configure(
       GrpcClientSettings.connectToServiceAt(ConsoleCli.host, grpcPort(config)))
+    val cookieFile = ConsoleCli.rpcCookieFile(config)
+    val password = ConsoleCli.rpcPassword(config, cookieFile)
     val clientSettings =
-      if (config.rpcPassword.isEmpty) {
+      if (password.isEmpty) {
         baseSettings
       } else {
         baseSettings.withCallCredentials(
-          GrpcAuth
-            .basicCallCredentials(config.rpcPassword))
+          GrpcAuth.basicCallCredentials(password))
       }
 
     val commonClient = CommonRoutesClient(clientSettings)
@@ -824,9 +825,24 @@ object ConsoleCliGrpc {
           _ <- nodeClient.close()
           _ <- dlcClient.close()
           _ <- walletClient.close()
-          result <- Future.failed(err)
+          result <- Future.failed(withAuthHint(err, config, cookieFile))
         } yield result
     }
+  }
+
+  /** Explains how to authenticate if the server rejected our password */
+  private def withAuthHint(
+      err: Throwable,
+      config: Config,
+      cookieFile: Path): Throwable = err match {
+    case s: io.grpc.StatusRuntimeException
+        if s.getStatus.getCode == io.grpc.Status.Code.UNAUTHENTICATED =>
+      val msg =
+        if (config.rpcPassword.nonEmpty) "Incorrect RPC password"
+        else
+          s"Authentication failed. Pass the server's password with --password, or if the server has no password configured, check that you can read its cookie file $cookieFile (--rpccookiefile)"
+      new RuntimeException(msg, s)
+    case other => other
   }
 
   private def formatGetVersion(response: GetVersionResponse): String = {

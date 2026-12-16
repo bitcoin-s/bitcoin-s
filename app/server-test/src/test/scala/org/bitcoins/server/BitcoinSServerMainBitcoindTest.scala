@@ -33,7 +33,8 @@ class BitcoinSServerMainBitcoindTest
         cliConfig = Config(rpcPortOpt = Some(server.rpcPort),
                            rpcPassword = "bad_password",
                            tlsCertOpt = None,
-                           noTls = false)
+                           noTls = false,
+                           rpcCookieFileOpt = None)
         infoT = ConsoleCli.exec(CliCommand.WalletInfo, cliConfig)
         _ <- AsyncUtil.nonBlockingSleep(1.second)
         _ <- server.stop()
@@ -58,7 +59,8 @@ class BitcoinSServerMainBitcoindTest
         cliConfig = Config(rpcPortOpt = Some(server.rpcPort),
                            rpcPassword = config.rpcPassword,
                            tlsCertOpt = None,
-                           noTls = false)
+                           noTls = false,
+                           rpcCookieFileOpt = None)
 
         info = ConsoleCli.exec(CliCommand.WalletInfo, cliConfig)
         balance = exec(GetBalance(isSats = true), cliConfig)
@@ -90,7 +92,8 @@ class BitcoinSServerMainBitcoindTest
       cliConfig = Config(rpcPortOpt = Some(server.rpcPort),
                          rpcPassword = config.rpcPassword,
                          tlsCertOpt = None,
-                         noTls = false)
+                         noTls = false,
+                         rpcCookieFileOpt = None)
       info = ConsoleCli.exec(CliCommand.WalletInfo, cliConfig)
       _ = assert(info.get.contains("\"walletName\": \"\""))
       balance =

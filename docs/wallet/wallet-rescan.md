@@ -12,27 +12,25 @@ an API with the ability to query for filters.
 
 To execute a rescan from the cli because you are restoring a wallet or it has gotten out of sync is fairly simple.
 
-In the commands below, `$PASSWORD` is the server's password: `bitcoin-s.server.password` in your `bitcoin-s.conf`.
-
 If you have an empty wallet it can be done by simply calling rescan
 ```bash
-./bitcoin-s-cli --password $PASSWORD rescan
+./bitcoin-s-cli rescan
 ```
 
 If your wallet is not empty then you will need to call it with the force command
 ```bash
-./bitcoin-s-cli --password $PASSWORD rescan --force
+./bitcoin-s-cli rescan --force
 ```
 
 You can also specify start and stop heights
 ```bash
-./bitcoin-s-cli --password $PASSWORD rescan --start <start height> --stop <stop height>
+./bitcoin-s-cli rescan --start <start height> --stop <stop height>
 ```
 
 By default, if you do not set the start height, the rescan will begin at your wallet's creation time.
 If you wish to ignore this and start from genesis use the `ignorecreationtime` flag
 ```bash
-./bitcoin-s-cli --password $PASSWORD rescan --ignorecreationtime
+./bitcoin-s-cli rescan --ignorecreationtime
 ```
 
 ### Code Example

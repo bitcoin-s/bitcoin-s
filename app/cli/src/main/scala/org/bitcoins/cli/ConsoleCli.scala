@@ -7,7 +7,8 @@ import org.bitcoins.commons.jsonmodels.bitcoind.RpcOpts.LockUnspentOutputParamet
 import org.bitcoins.commons.rpc.*
 import org.bitcoins.commons.rpc.CliCommand.NoCommand
 import org.bitcoins.commons.serializers.Picklers.*
-import org.bitcoins.commons.util.BitcoinSLogger
+import org.bitcoins.commons.config.AppConfig
+import org.bitcoins.commons.util.{BitcoinSLogger, RpcCookie}
 import org.bitcoins.core.api.wallet.CoinSelectionAlgo
 import org.bitcoins.core.config.NetworkParameters
 import org.bitcoins.core.crypto.*
@@ -59,7 +60,13 @@ object ConsoleCli extends BitcoinSLogger {
         .text(s"The port to send our rpc request to on the server"),
       opt[String]("password")
         .action((password, conf) => conf.copy(rpcPassword = password))
-        .text(s"The password to send our rpc request to on the server"),
+        .text(
+          "The server's RPC password. Defaults to the password in the server's cookie file, which the server generates when no password is configured"),
+      opt[String]("rpccookiefile")
+        .action((path, conf) =>
+          conf.copy(rpcCookieFileOpt = Some(Paths.get(path))))
+        .text(
+          s"The server's cookie file, used when --password isn't given. Defaults to ${RpcCookie.serverFileName} in the default datadir, or ${RpcCookie.oracleServerFileName} for oracle commands"),
       opt[String]("tlscert")
         .action((path, conf) => conf.copy(tlsCertOpt = Some(Paths.get(path))))
         .text(
@@ -2078,6 +2085,7 @@ object ConsoleCli extends BitcoinSLogger {
                     _,
                     _,
                     _,
+                    _,
                     _) =>
           failure("You need to provide a command!")
         case _ => success
@@ -2136,12 +2144,15 @@ object ConsoleCli extends BitcoinSLogger {
     val requestParam = CliCommand.buildRequest(command)
     import sttp.client3._
 
+    val cookieFile = rpcCookieFile(config)
+    val password = rpcPassword(config, cookieFile)
+
     val request =
       sttp.client3.basicRequest
         .post(uri"http://$host:${config.rpcPort}/")
         .contentType("application/json")
         .auth
-        .basic("bitcoins", config.rpcPassword)
+        .basic(RpcCookie.user, password)
         .body {
           val uuid = java.util.UUID.randomUUID.toString
           val paramsWithID: Map[String, ujson.Value] =
@@ -2158,6 +2169,12 @@ object ConsoleCli extends BitcoinSLogger {
       }
 
     logger.debug(s"HTTP response:" + response)
+    if (
+      response.code == StatusCode.Unauthorized && config.rpcPassword.isEmpty
+    ) {
+      return error(
+        s"Authentication failed. Pass the server's password with --password, or if the server has no password configured, check that you can read its cookie file $cookieFile (--rpccookiefile)")
+    }
     // in order to mimic Bitcoin Core we always send
     // an object looking like {"result": ..., "error": ...}
     val rawBody = response.body match {
@@ -2197,6 +2214,35 @@ object ConsoleCli extends BitcoinSLogger {
 
   def host = "localhost"
 
+  /** The cookie file to read the password from if --password isn't given:
+    * --rpccookiefile, or the server's default location for this command
+    */
+  def rpcCookieFile(config: Config): Path = {
+    config.rpcCookieFileOpt.getOrElse {
+      val fileName = config.command match {
+        case _: OracleServerCliCommand => RpcCookie.oracleServerFileName
+        case _                         => RpcCookie.serverFileName
+      }
+      AppConfig.DEFAULT_BITCOIN_S_DATADIR.resolve(fileName)
+    }
+  }
+
+  /** The password to send: --password, otherwise the one in `cookieFile`,
+    * otherwise empty, which the server rejects
+    */
+  def rpcPassword(config: Config, cookieFile: Path): String = {
+    if (config.rpcPassword.nonEmpty) {
+      config.rpcPassword
+    } else {
+      RpcCookie.readPassword(cookieFile) match {
+        case Success(password) => password
+        case Failure(err) =>
+          logger.debug(s"Could not read the cookie file $cookieFile", err)
+          ""
+      }
+    }
+  }
+
   case class RequestParam(
       method: String,
       params: Seq[ujson.Value.Value] = Nil
@@ -2218,7 +2264,8 @@ case class Config(
     rpcPortOpt: Option[Int] = None,
     rpcPassword: String = "",
     tlsCertOpt: Option[Path],
-    noTls: Boolean
+    noTls: Boolean,
+    rpcCookieFileOpt: Option[Path]
 ) {
 
   val rpcPort: Int = rpcPortOpt match {
@@ -2228,7 +2275,8 @@ case class Config(
 }
 
 object Config {
-  val empty: Config = Config(tlsCertOpt = None, noTls = false)
+  val empty: Config =
+    Config(tlsCertOpt = None, noTls = false, rpcCookieFileOpt = None)
 }
 
 object CliCommand {

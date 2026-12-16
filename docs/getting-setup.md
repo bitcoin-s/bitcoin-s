@@ -98,18 +98,17 @@ This can be configured by the configuration option `bitcoin-s.node.mode` choosin
 To use a neutrino server you need to be paired with bitcoin nodes that serve compact filters. By default the server finds them through DNS seeds.
 To use your own node instead, run `bitcoind` with `peerblockfilters=1` and `blockfilterindex=1` and set `bitcoin-s.node.peers = ["host:port"]` in `$HOME/.bitcoin-s/bitcoin-s.conf`, or use the bitcoind backend option.
 
-After building your bitcoin-s server and properly configuring it to be in `neutrino` mode, set a password for its API with `bitcoin-s.server.password` in `$HOME/.bitcoin-s/bitcoin-s.conf`; the server won't start without one. Then start your server with:
+After building your bitcoin-s server and properly configuring it to be in `neutrino` mode you can start your server with:
 
 ```bashrc
 ./app/server/target/universal/stage/bin/bitcoin-s-server
 ```
 
-and once this is done, you should be able to communicate with the server using
-
-In the commands below, `$PASSWORD` is the server's password: `bitcoin-s.server.password` in your `bitcoin-s.conf`.
+and once this is done, you should be able to communicate with the server using the CLI, which
+authenticates with the password the server writes to `$HOME/.bitcoin-s/.cookie`:
 
 ```bashrc
-./app/cli/target/universal/stage/bin/bitcoin-s-cli --password $PASSWORD getnewaddress
+./app/cli/target/universal/stage/bin/bitcoin-s-cli getnewaddress
 ```
 </details>
 
