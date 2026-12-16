@@ -27,7 +27,7 @@ import org.bitcoins.crypto._
 
 ```
 
-```scala mdoc:compile-only
+```scala mdoc:to-string
 val isEnabled = org.bitcoin.Secp256k1Context.isEnabled()
 
 println(s"Secp256k1Context.isEnabled=${isEnabled}")
@@ -37,7 +37,7 @@ If libsecp256k1 is enabled, you can use [NativeSecp256k1](/api/org/bitcoin/Nativ
 with static method defined in the class.
 
 
-```scala mdoc:compile-only
+```scala mdoc:to-string
 val privKey = ECPrivateKey.freshPrivateKey
 val pubKey = privKey.publicKey
 val dataToSign = DoubleSha256Digest.empty
@@ -71,7 +71,7 @@ There are two ways you can circumvent libsecp256k1
 
 Here is an example of calling bouncy castle methods in `ECKey`
 
-```scala mdoc:to-string
+```scala mdoc:nest:to-string
 
 val privKey = ECPrivateKey.freshPrivateKey
 // calls bouncy castle indirectly via CryptoContext

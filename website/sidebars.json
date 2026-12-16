@@ -1,100 +1,178 @@
 {
-  "docs": {
-    "Getting Started": [
-      "getting-started",
-      "bips"
-    ],
-    "Getting Setup": [
-      "getting-setup"
-    ],
-    "Applications": [
-      "applications/cli",
-      "applications/server",
-      "applications/grpc",
-      "applications/gui",
-      "applications/server-systemd"
-    ],
-    "Chain": [
-      "chain/chain",
-      "chain/filter-sync",
-      "chain/chain-query-api"
-    ],
-    "Configuration": [
-      "config/configuration"
-    ],
-    "Core Module": [
-      "core/core-intro",
-      "core/addresses",
-      "core/hd-keys",
-      "core/adding-spks",
-      "core/spending-info",
-      "core/psbts",
-      "core/dlc",
-      "core/txbuilder",
-      "core/lightning-network"
-    ],
-    "Crypto Module": [
-      "crypto/crypto-intro",
-      "crypto/sign",
-      "crypto/adaptor-signatures",
-      "crypto/musig",
-      "crypto/frost"
-    ],
-    "Fee Provider": [
-      "fee-provider/fee-provider"
-    ],
-    "Key Manager": [
-      "key-manager/server-key-manager",
-      "key-manager/key-manager"
-    ],
-    "Node": [
-      "node/node",
-      "node/node-api"
-    ],
-    "Wallet": [
-      "wallet/wallet",
-      "wallet/wallet-callbacks",
-      "wallet/wallet-get-address",
-      "wallet/address-tagging",
-      "wallet/dlc",
-      "wallet/wallet-rescan",
-      "wallet/wallet-sync",
-      "wallet/wallet-rpc",
-      "wallet/backups",
-      "wallet/wallet-election-example",
-      "wallet/wallet-price-example",
-      "wallet/wallet-sports-betting-example"
-    ],
-    "Tor": [
-      "tor/tor"
-    ],
-    "RPC Clients": [
-      "rpc/rpc-clients-intro",
-      "rpc/rpc-eclair",
-      "rpc/rpc-bitcoind",
-      "rpc/lnd-rpc"
-    ],
-    "Secp256k1": [
-      "secp256k1/secp256k1",
-      "secp256k1/jni-modify"
-    ],
-    "Testkit": [
-      "testkit/testkit",
-      "testkit/testkit-core"
-    ],
-    "DLC Oracle": [
-      "oracle/build-oracle-server",
-      "oracle/oracle-server",
-      "oracle/oracle-election-example",
-      "oracle/oracle-price-example",
-      "oracle/oracle-sports-betting-example"
-    ],
-    "Contributing": [
-      "contributing",
-      "contributing-website"
-    ],
-    "Security": [
-      "security"
-    ]
-  }
+  "docs": [
+    "intro",
+    "quickstart",
+    "getting-started",
+    {
+      "type": "category",
+      "label": "Running the server",
+      "collapsed": false,
+      "items": [
+        "applications/grpc",
+        "config/configuration",
+        "applications/server-systemd",
+        "key-manager/server-key-manager",
+        "wallet/backups",
+        {
+          "type": "category",
+          "label": "Tor",
+          "collapsed": true,
+          "items": [
+            "tor/tor",
+            "node/tor"
+          ]
+        },
+        {
+          "type": "category",
+          "label": "Legacy JSON RPC",
+          "collapsed": true,
+          "items": [
+            "applications/server",
+            "applications/cli",
+            "wallet/wallet-rpc"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "Discreet Log Contracts",
+      "collapsed": true,
+      "items": [
+        "wallet/dlc",
+        "oracle/oracle-server",
+        "oracle/build-oracle-server",
+        {
+          "type": "category",
+          "label": "Oracle examples",
+          "collapsed": true,
+          "items": [
+            "oracle/oracle-election-example",
+            "oracle/oracle-price-example",
+            "oracle/oracle-sports-betting-example"
+          ]
+        },
+        {
+          "type": "category",
+          "label": "Wallet examples",
+          "collapsed": true,
+          "items": [
+            "wallet/wallet-election-example",
+            "wallet/wallet-price-example",
+            "wallet/wallet-sports-betting-example"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "Libraries",
+      "collapsed": false,
+      "items": [
+        {
+          "type": "category",
+          "label": "Crypto",
+          "collapsed": true,
+          "items": [
+            "crypto/crypto-intro",
+            "crypto/sign",
+            "crypto/adaptor-signatures",
+            "crypto/musig",
+            "crypto/frost"
+          ]
+        },
+        {
+          "type": "category",
+          "label": "Core",
+          "collapsed": true,
+          "items": [
+            "core/core-intro",
+            "core/addresses",
+            "core/hd-keys",
+            "core/txbuilder",
+            "core/spending-info",
+            "core/psbts",
+            "core/adding-spks",
+            "core/dlc",
+            "core/lightning-network"
+          ]
+        },
+        {
+          "type": "category",
+          "label": "Chain",
+          "collapsed": true,
+          "items": [
+            "chain/chain",
+            "chain/filter-sync",
+            "chain/chain-query-api"
+          ]
+        },
+        {
+          "type": "category",
+          "label": "Node",
+          "collapsed": true,
+          "items": [
+            "node/node",
+            "node/node-api"
+          ]
+        },
+        {
+          "type": "category",
+          "label": "Wallet",
+          "collapsed": true,
+          "items": [
+            "wallet/wallet",
+            "wallet/wallet-get-address",
+            "wallet/address-tagging",
+            "wallet/wallet-callbacks",
+            "wallet/wallet-rescan",
+            "wallet/wallet-sync"
+          ]
+        },
+        "key-manager/key-manager",
+        "fee-provider/fee-provider",
+        {
+          "type": "category",
+          "label": "RPC clients",
+          "collapsed": true,
+          "items": [
+            "rpc/rpc-clients-intro",
+            "rpc/rpc-bitcoind",
+            "rpc/rpc-eclair",
+            "rpc/lnd-rpc"
+          ]
+        },
+        {
+          "type": "category",
+          "label": "Secp256k1",
+          "collapsed": true,
+          "items": [
+            "secp256k1/secp256k1",
+            "secp256k1/jni-modify"
+          ]
+        },
+        {
+          "type": "category",
+          "label": "Testkit",
+          "collapsed": true,
+          "items": [
+            "testkit/testkit",
+            "testkit/testkit-core"
+          ]
+        }
+      ]
+    },
+    "bips",
+    {
+      "type": "category",
+      "label": "Contributing",
+      "collapsed": true,
+      "items": [
+        "getting-setup",
+        "contributing",
+        "contributing-website"
+      ]
+    },
+    "security"
+  ]
 }

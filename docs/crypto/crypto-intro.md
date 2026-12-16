@@ -34,7 +34,7 @@ import scodec.bits.ByteVector
 
 ### ECDSA Example
 
-```scala mdoc:compile-only
+```scala mdoc:to-string
 // Randomly generate new key
 val privateKey = ECPrivateKey.freshPrivateKey
 
@@ -54,7 +54,7 @@ val validSig = publicKey.verify(hash, sig)
 
 ### Schnorr Example
 
-```scala mdoc:compile-only
+```scala mdoc:nest:to-string
 // Randomly generate new key
 val privateKey = ECPrivateKey.freshPrivateKey
 

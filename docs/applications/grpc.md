@@ -1,20 +1,14 @@
 ---
 id: grpc
-title: gRPC Server and CLI
+title: gRPC API
 ---
 
-## gRPC server
+The bitcoin-s server's API is a [gRPC](https://grpc.io/) server. Its commands are typed protobuf
+services, so you can call them with [`bitcoin-s-cli-grpc`](#bitcoin-s-cli-grpc) or with a client
+generated in any language gRPC supports.
 
-Alongside its JSON RPC, the [app server](server.md) runs a [gRPC](https://grpc.io/) server.
-It serves the same commands as the JSON RPC, defined as typed protobuf services, so you can
-generate a client for bitcoin-s in any language gRPC supports.
-
-> **Deprecation notice:** the classic JSON RPC endpoint (`bitcoin-s.server.rpcport`, port `9999`
-> by default) and the `bitcoin-s-cli` that talks to it will be removed in the bitcoin-s 2.0
-> release. Use the gRPC server and `bitcoin-s-cli-grpc` instead.
-
-The gRPC server starts with the app server, so there is nothing extra to run.
-By default it listens on `127.0.0.1:10000`, over TLS, and requires the server's password.
+The gRPC server starts with the server, so there is nothing extra to run. By default it listens
+on `127.0.0.1:10000`, over TLS, and requires the server's password.
 
 ### Services
 
@@ -32,9 +26,9 @@ All of them are in the `org.bitcoins.server.grpc` package.
 | `DLCRoutes` | `dlc_routes.proto` | contract info, incoming offers, contacts, and sending and accepting DLCs over the DLC node |
 | `DLCWalletRoutes` | `dlc_wallet_routes.proto` | creating, accepting, signing, funding, executing and refunding DLCs, and looking them up |
 
-Each RPC accepts the same inputs as its JSON RPC command. Where a result is a large structure,
-such as a decoded PSBT, a DLC's status or the DLC wallet's accounting, the response carries it as a
-JSON string in the same format the JSON RPC returns.
+Each RPC takes the same inputs as the matching `bitcoin-s-cli-grpc` command. Where a result is a
+large structure, such as a decoded PSBT, a DLC's status or the DLC wallet's accounting, the response carries it as a
+JSON string.
 
 Errors are returned as gRPC status codes, e.g. `INVALID_ARGUMENT` for input that doesn't parse,
 `NOT_FOUND` for an unknown DLC or offer and `FAILED_PRECONDITION` when the wallet refuses a request,
@@ -46,7 +40,7 @@ The gRPC server is configured under `bitcoin-s.server.grpc` in your `bitcoin-s.c
 
 ```
 bitcoin-s.server {
-    # The password clients authenticate with, shared with the JSON RPC
+    # The password clients authenticate with
     password = topsecret
 
     grpc {
@@ -92,11 +86,10 @@ the `authorization` metadata of each call. The username is not checked; `bitcoin
 
 ## bitcoin-s-cli-grpc
 
-`bitcoin-s-cli-grpc` is a command line client for the gRPC server. It takes the same commands and
-arguments as [`bitcoin-s-cli`](cli.md) and prints the same output, so switching over is a matter
-of changing the executable you call.
+`bitcoin-s-cli-grpc` is the command line client for the gRPC API. It's included in each
+[release](https://github.com/bitcoin-s/bitcoin-s/releases/latest). `--help` lists its commands.
 
-Build it with
+To build it from source, run
 
 ```bash
 sbt cliGrpc/universal:stage

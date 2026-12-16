@@ -54,8 +54,7 @@ fdd824c3988fabec9820690f366271c9ceac00fbec1412075f9b319bb0db1f86460519dd9c614789
 ```
 
 Yay! The hex string returned is an oracle announcement.
-You can submit this on a tool like the [Suredbits oracle explorer](https://oracle.suredbits.com)
-so others can find your oracle.
+Publish it wherever the people who will enter DLCs with your oracle can find it.
 
 If you are building infrastructure to automatically sign announcements, it is important to store two things
 
@@ -78,8 +77,7 @@ fdd8688010323032302d75732d656c656374696f6ed3b04a6d7b90c9c43c09ebe5250d583e1c3fc4
 
 Yay! Now bitcoin-s gives us an attestation that is represented by the hex string `fdd868...`
 
-If you submitted your announcement to the [suredbits oracle explorer](https://oracle.suredbits.com) above
-you will also want to submit the attestation for your announcement so others can find it and settle their DLCs.
+Publish the attestation in the same place as the announcement, so people who entered DLCs with it can settle them.
 
 If you use the `getannouncement` rpc along the oracle announcement, you can see the announcement is now completed!
 

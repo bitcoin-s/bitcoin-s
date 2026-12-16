@@ -65,13 +65,6 @@ A contract info contains information about
 Up until this point all information in this example does
 NOT contain any information specific to the bitcoin network. 
 
-If the oracle has published their announcement to the 
-Suredbits oracle explorer, you can build this 
-[via the contract explorer](https://test.oracle.suredbits.com/event/8863cd80e1d37f668e27b84cbfed48541d671b4fed1462b86d547e7f13b5a9e4/contracts/new).
-
-[Here](https://test.oracle.suredbits.com/contract/enum/f3650e03487941be8d3285f3eecd3689cbb9c4b49d1c6d467f92399647c45703) 
-is a completed example of what we are going to build via the `bitcoin-s-cli`
-
 Alice has decided that she wants to do a 100,000 sats bet.
 The amount of collateral Alice is going to contribute to the bet
 is `60,000` sats.
@@ -298,8 +291,7 @@ broadcast the funding transaction, the state of the DLC is `Broadcast`.
 ### Settling the DLC
 
 Once the oracle has broadcast their attestations, a user can close out the DLC.
-In this case of this example, you can find the oracle
-attestations [on the oracle explorer](https://test.oracle.suredbits.com/announcement/8863cd80e1d37f668e27b84cbfed48541d671b4fed1462b86d547e7f13b5a9e4)
+In this example, the oracle published this attestation:
 
 ```
 fdd8688010323032302d75732d656c656374696f6ed3b04a6d7b90c9c43c09ebe5250d583e1c3fc423219b26f6a02ec394a130000a0001ae3e30df5a203ad10ee89a909df0c8ccea4836e94e0a5d34c3cdab758fcaee1447a59ba58797e55b967aa79c89ffec67023578009c4dc1e3dee2fd75277993590c44656d6f637261745f77696e

@@ -64,13 +64,6 @@ A contract info contains information about
 Up until this point all information in this example does
 NOT contain any information specific to the bitcoin network.
 
-If the oracle has published their announcement to the
-Suredbits oracle explorer, you can build this
-[via the contract explorer](https://test.oracle.suredbits.com/event/362ae482860fc93bac5cbcca3f1f0e49b3c94eac92224a008bd81ef81292f43a/contracts/new).
-
-[Here](https://test.oracle.suredbits.com/contract/numeric/d4d4df2892fb2cfd2e8f030f0e69a568e19668b5d355e7713f69853db09a4c33)
-is a completed example of what we are going to build via the `bitcoin-s-cli`
-
 Alice has decided that she wants to do a 1 bitcoin bet.
 The amount of collateral Alice is going to contribute to the bet
 is `50,000` sats.
@@ -78,10 +71,7 @@ is `50,000` sats.
 Bob, Alice's counterparty, has agreed to contribute
 `50,000` sats in collateral to the bet.
 
-The next step is to create a `contractinfo` [via the contract explorer hosted by Suredbits](https://test.oracle.suredbits.com/contract/numeric/d4d4df2892fb2cfd2e8f030f0e69a568e19668b5d355e7713f69853db09a4c33)
-or locally that represents this bet.
-
-These next instructions are for if you decide to build it locally.
+The next step is to create a `contractinfo` that represents this bet.
 
 We can do this with the `createcontractinfo` rpc
 

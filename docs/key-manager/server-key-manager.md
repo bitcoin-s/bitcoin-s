@@ -24,7 +24,7 @@ For example, if you have a default wallet, and 2 wallets named `test-wallet` and
 
 ```
 tree ${bitcoin-s.datadir}/seeds
-/home/suredbits/.bitcoin-s/seeds
+/home/user/.bitcoin-s/seeds
 ├── encrypted-bitcoin-s-seed.json
 ├── test-wallet-encrypted-bitcoin-s-seed.json
 └── rickRollWallet-encrypted-bitcoin-s-seed.json

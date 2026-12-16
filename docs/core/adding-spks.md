@@ -792,7 +792,7 @@ This should have quite a lengthy output but we are only interested in any compil
 The warnings we're interested in should look something like this:
 
 ```
-[warn] /home/nkohen/Desktop/SuredBits/bitcoin-s-core/testkit/src/main/scala/org/bitcoins/testkit/core/gen/ScriptGenerators.scala:524:59: match may not be exhaustive.
+[warn] /home/user/bitcoin-s/testkit/src/main/scala/org/bitcoins/testkit/core/gen/ScriptGenerators.scala:524:59: match may not be exhaustive.
 [warn] It would fail on the following input: P2PKWithTimeoutScriptPubKeyImpl(_)
 [warn]       scriptPubKey: ScriptPubKey): Gen[ScriptSignature] = scriptPubKey match {
 [warn]                                                           ^

@@ -1,32 +1,10 @@
 ---
 id: getting-setup
-title: Getting Bitcoin-S installed on your machine
+title: Development setup
 ---
 
-> This documentation is intended for setting up development of bitcoin-s.
-> If you want to just install bitcoin-s rather than develop, 
-> see [getting-started](getting-started.md)
-
-## Getting Setup With Bitcoin-S
-
-<!-- START doctoc generated TOC please keep comment here to allow auto update -->
-<!-- DON'T EDIT THIS SECTION, INSTEAD RE-RUN doctoc TO UPDATE -->
-<!-- END doctoc -->
-
-- [Step 1: Developer Runtimes](#step-1--developer-runtimes)
-  * [Scala/Java](#scala-java)
-  * [Scala.js](#scalajs)
-- [Step 2: Bitcoin-S Repository](#step-2--bitcoin-s-repository)
-    + [Optional: Running full test suite](#optional--running-full-test-suite)
-- [Step 3: Configuration](#step-3--configuration)
-- [Step 4: Building the Server and Setting Up the CLI](#step-4--building-the-server-and-setting-up-the-cli)
-- [Step 5: Setting Up A Bitcoin-S Node](#step-5--setting-up-a-bitcoin-s-node)
-  * [Neutrino Node](#neutrino-node)
-  * [Bitcoind Backend](#bitcoind-backend)
-- [Step 6 (Optional): Moving To Testnet](#step-6--optional---moving-to-testnet)
-
-<!-- END doctoc generated TOC please keep comment here to allow auto update -->
-
+This page sets up a machine to build and work on bitcoin-s from source. To just run bitcoin-s or
+use its libraries, see [Installation](getting-started.md).
 
 ## Step 1: Developer Runtimes
 
@@ -117,18 +95,8 @@ This can be configured by the configuration option `bitcoin-s.node.mode` choosin
 ### Neutrino Node
 
 <details>
-To use a neutrino server you need to be paired with a bitcoin node that can serve compact filters.
-[Suredbits](https://suredbits.com/) runs a mainnet and testnet node you can connect to them by setting your `peers` config option in the `$HOME/.bitcoin-s/bitcoin-s.conf` to:
-
-Mainnet:
-
-`bitcoin-s.node.peers = ["neutrino.suredbits.com:8333"]`
-
-Testnet:
-
-`bitcoin-s.node.peers = ["neutrino.testnet3.suredbits.com:18333"]`
-
-If you would like to use your own node you can either use the bitcoind backend option or connect to your own compatible node.
+To use a neutrino server you need to be paired with bitcoin nodes that serve compact filters. By default the server finds them through DNS seeds.
+To use your own node instead, run `bitcoind` with `peerblockfilters=1` and `blockfilterindex=1` and set `bitcoin-s.node.peers = ["host:port"]` in `$HOME/.bitcoin-s/bitcoin-s.conf`, or use the bitcoind backend option.
 
 After building your bitcoin-s server and properly configuring it to be in `neutrino` mode you can start your server with:
 
@@ -195,19 +163,6 @@ bitcoin-s {
 
 ## Step 6 (Optional): Moving To Testnet
 
-To run your Bitcoin-S Server on testnet, simply change `network = testnet3` and change
-your `bitcoin-s.node.peers = ["neutrino.testnet3.suredbits.com:18333"] ` in your `$HOME/.bitcoin-s/bitcoin-s.conf` file.
-This will allow you to connect to Suredbits' neutrino-enabled `bitcoind` node.
+To run your Bitcoin-S Server on testnet, simply change `network = testnet3` in your `$HOME/.bitcoin-s/bitcoin-s.conf` file.
 Keep in mind then when you restart your server, it will begin initial sync which will take
 many hours as all block filters for all testnet blocks will be downloaded.
-If you wish to speed this process up,
-download [this snapshot](https://s3-us-west-2.amazonaws.com/www.suredbits.com/chaindb-testnet-2021-02-03.zip), unzip it and put the file in your `$HOME/.bitcoin-s/testnet3` directory and then from there, run
-
-This will start syncing your testnet node from block header ~1,900,000 rather than starting from zero.
-
-```bashrc
-unzip chaindb-testnet-2021-02-03.zip
-mv chaindb.sqlite ${bitcoin-s.datadir}/testnet3/
-```
-
-This should take a couple minutes to execute, but once it is done, you will only have a short while left to sync once you start your server.

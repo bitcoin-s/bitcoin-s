@@ -7,23 +7,7 @@ title: Executing A DLC with Bitcoin-S
 
 ## Step 1: Get Bitcoin-S Setup
 
-See the [setup document](../getting-setup.md).
-
-### Using the GUI
-
-To first start up the GUI you first need to start your bitcoin-s server and gui with
-
-```bashrc
-sbt bundle/run
-```
-
-or if your bitcoin-s server is already running, you can run the standalone gui with
-
-```bashrc
-sbt gui/run
-```
-
-or by following the instructions for building and running the GUI [here](../getting-setup.md#step-5-setting-up-a-bitcoin-s-server)
+See the [Quickstart](../quickstart.md) to get the server running.
 
 ## Step 2: Agree On Contract Terms
 
@@ -185,34 +169,6 @@ bitcoin-s-cli decodeattestments fdd8687f194254432d5553442d4f5645522d35304b2d434f
 
 ## Step 3: Set up The DLC
 
-### Using the GUI 
-
-If you're a visual learner there is a [video demo](https://www.youtube.com/watch?v=zy1sL2ndcDg) that explains this process in detail. 
-But do note that this demonstrates the old non-adaptor version of DLCs so that the Offer, Accept, Sign protocol is the same, but the contents will be different.
-
-If using a numeric contract and/or multiple oracles, messages can get very large and sometimes even too large to for the application.
-To solve this there is an `Export to file` button located under the text box for the messages your wallet will construct.
-This can be used to export a DLC message to a file and then the file can be sent to your counterparty.
-If you receive a file from a counter-party, there is an `Import file` button on every dialog you input a DLC message.
-This can be used to import the file of the DLC message from your counter-party.
-
-#### Creating The Offer
-
-Once the terms are agreed to, either party can use the `Offer` button and enter each of the fields from the table above.
-
-#### Accepting The Offer
-
-Upon receiving a DLC Offer from your counter-party, you can use the `Accept` button and paste in the DLC Offer.
-
-#### Signing The DLC
-
-Upon receiving a DLC Accept message from your counter-party, you can use the `Sign` button and paste in the DLC Accept.
-
-#### Adding DLC Signatures To Your Database
-
-Upon receiving a DLC Sign message from your counter-party, add their signatures to your database using the `Add Sigs` button and paste in the message.
-After doing so you can get the fully signed funding transaction using the `Get Funding Tx` button. This will return the fully signed serialized transaction.
-
 ### Using the CLI
 
 If using a numeric contract and/or multiple oracles, messages can get very large and sometimes even too large to for the application.
@@ -288,17 +244,6 @@ where the `contractId` is in all but the messages other than the DLC Offer messa
 Alternatively, you can use the `getdlcs` command to list all of your current DLCs saved in your wallet.
 
 ## Step 4: Executing the DLC
-
-### Using the GUI
-
-#### Execute
-
-You can execute the DLC unilaterally with the `Execute` button which will require the oracle signature.
-This will return a fully signed Contract Execution Transaction for the event signed by the oracle.
-
-#### Refund
-
-If the `refundlocktime` for the DLC has been reached, you can get the fully-signed refund transaction with the `Refund` button and entering the `contractId`.
 
 ### Using the CLI
 

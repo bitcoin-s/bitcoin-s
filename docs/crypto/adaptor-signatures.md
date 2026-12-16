@@ -23,16 +23,16 @@ There are four relevant functions to adaptor signatures:
 The following code shows each function to do with adaptor signature usage:
 
 ```scala mdoc:invisible
-import org.bitcoins.crypto.ECPrivateKey
+import org.bitcoins.crypto.{CryptoUtil, ECPrivateKey}
 
 val privKey = ECPrivateKey.freshPrivateKey
 val pubKey = privKey.publicKey
 val adaptorSecret = ECPrivateKey.freshPrivateKey
 val adaptorPoint = adaptorSecret.publicKey
-val msg = scodec.bits.ByteVector.fromValidHex("010101010101")
+val msg = CryptoUtil.sha256(scodec.bits.ByteVector("Hello".getBytes)).bytes
 ```
 
-```scala mdoc:compile-only
+```scala mdoc:to-string
 // Alice generates an adaptor signature using her private key and the adaptor point
 val adaptorSig = privKey.adaptorSign(adaptorPoint, msg)
 
@@ -66,14 +66,14 @@ The functions are located in `AdaptorUtil`:
     * Computes the adaptor secret given a valid adaptor signature and the valid Schnorr signature computed using
       `schnorrAdaptorComplete`.
 
-```scala mdoc:compile-only
+```scala mdoc:nest:to-string
 import org.bitcoins.crypto._
 
 val privKey = ECPrivateKey.freshPrivateKey
 val pubKey = privKey.schnorrPublicKey
 val adaptorSecret = ECPrivateKey.freshPrivateKey
 val adaptorPoint = adaptorSecret.publicKey
-val msg = scodec.bits.ByteVector.fromValidHex("010101010101")
+val msg = CryptoUtil.sha256(scodec.bits.ByteVector("Hello".getBytes)).bytes
 val auxRand = scodec.bits.ByteVector.fill(32)(0x55)
 
 // Alice generates an adaptor signature using her private key and the adaptor point
