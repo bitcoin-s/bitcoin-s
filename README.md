@@ -176,7 +176,7 @@ instead of opening a public issue.
 
 ## Getting help
 
-- [`#bitcoin-s` on the Suredbits Slack](https://join.slack.com/t/suredbits/shared_invite/zt-eavycu0x-WQL7XOakzQo8tAy7jHHZUw)
+- [GitHub Discussions](https://github.com/bitcoin-s/bitcoin-s/discussions), for questions and ideas
 - [GitHub issues](https://github.com/bitcoin-s/bitcoin-s/issues)
 - [Gitter](https://gitter.im/bitcoin-s-core)
 
