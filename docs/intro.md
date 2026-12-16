@@ -50,7 +50,7 @@ pull in what you need. See [Installation](getting-started.md) for the full list.
 
 For example, with `bitcoin-s-core` on your classpath, this makes a native SegWit address:
 
-```scala mdoc:silent
+```scala mdoc:to-string
 import org.bitcoins.core.config.MainNet
 import org.bitcoins.core.protocol.Bech32Address
 import org.bitcoins.core.protocol.script.P2WPKHWitnessSPKV0

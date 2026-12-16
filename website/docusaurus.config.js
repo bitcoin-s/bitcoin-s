@@ -92,6 +92,7 @@ const config = {
           // pages removed from master's docs, still in the 1.9.12 docs
           { from: "/docs/applications/gui", to: "/docs/1.9.12/applications/gui" },
           { from: "/docs/windows-users", to: "/docs/1.9.12/windows-users" },
+          { from: "/docs/applications/web-ui", to: "/docs/1.9.12/applications/web-ui" },
         ],
         // master's docs moved from /docs/next to /docs
         createRedirects(existingPath) {

@@ -29,8 +29,7 @@
           "items": [
             "applications/server",
             "applications/cli",
-            "wallet/wallet-rpc",
-            "applications/web-ui"
+            "wallet/wallet-rpc"
           ]
         }
       ]
