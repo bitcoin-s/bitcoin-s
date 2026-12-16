@@ -82,7 +82,7 @@ sent in plaintext. The server refuses to start if TLS is off and `bind` is anyth
 
 Clients authenticate with HTTP basic auth using the server's `bitcoin-s.server.password`, sent in
 the `authorization` metadata of each call. The username is not checked; `bitcoin-s-cli-grpc` sends
-`bitcoins`. If the password is empty, authentication is disabled and the server logs a warning.
+`bitcoins`. The server won't start without a password.
 
 ## bitcoin-s-cli-grpc
 

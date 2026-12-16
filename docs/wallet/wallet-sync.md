@@ -29,8 +29,10 @@ If you have access to a wallet, you can call
 
 Alternatively, you can retrieve this information with `bitcoin-s-cli`
 
+In the commands below, `$PASSWORD` is the server's password: `bitcoin-s.server.password` in your `bitcoin-s.conf`.
+
 ```
- ./bitcoin-s-cli walletinfo
+ ./bitcoin-s-cli --password $PASSWORD walletinfo
 {
   "wallet": {
     "keymanager": {

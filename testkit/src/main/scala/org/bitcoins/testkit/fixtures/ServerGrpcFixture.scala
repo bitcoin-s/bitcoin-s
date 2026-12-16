@@ -19,6 +19,7 @@ import org.bitcoins.server.grpc.{
   CoreRoutesClient,
   DLCRoutesClient,
   DLCWalletRoutesClient,
+  GrpcAuth,
   NodeRoutesClient,
   GrpcClientTls,
   ServerGrpc,
@@ -38,6 +39,9 @@ import org.scalatest.FutureOutcome
 import scala.concurrent.Future
 
 trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
+
+  /** The password the fixture's gRPC server requires, which its clients send */
+  protected val grpcPassword: String = "topsecret"
   lazy val network: BitcoinNetwork = RegTest
   case class GrpcClientServerFixture[T <: PekkoGrpcClient](
       client: T,
@@ -94,6 +98,7 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
       val clientSettings = GrpcClientTls
         .TrustCert(appConfig.grpcTlsCertPath)
         .configure(GrpcClientSettings.connectToServiceAt(host, server.getPort))
+        .withCallCredentials(GrpcAuth.basicCallCredentials(grpcPassword))
       val client: T = build(clientSettings)
       GrpcClientServerFixture(client,
                               server,
@@ -170,13 +175,11 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
              walletLoader)
   }
 
-  def withCommonRoutesClient(
-      test: OneArgAsyncTest,
-      rpcPassword: String = ""): FutureOutcome = {
+  def withCommonRoutesClient(test: OneArgAsyncTest): FutureOutcome = {
     val host = "localhost"
     val config = getFreshConfig
     val serverPackageF =
-      buildGrpcServer(FileUtil.tmpDir(), host, rpcPassword = rpcPassword)(
+      buildGrpcServer(FileUtil.tmpDir(), host, rpcPassword = grpcPassword)(
         config)
     val build: () => Future[GrpcClientServerFixture[CommonRoutesClient]] =
       () => {
@@ -191,7 +194,8 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
   def withCoreRoutesClient(test: OneArgAsyncTest): FutureOutcome = {
     val host = "localhost"
     val serverPackageF =
-      buildGrpcServer(FileUtil.tmpDir(), host, rpcPassword = "")(getFreshConfig)
+      buildGrpcServer(FileUtil.tmpDir(), host, rpcPassword = grpcPassword)(
+        getFreshConfig)
     val build: () => Future[GrpcClientServerFixture[CoreRoutesClient]] =
       () => buildClient(host, CoreRoutesClient.apply, serverPackageF)
     makeDependentFixture[GrpcClientServerFixture[CoreRoutesClient]](
@@ -202,7 +206,8 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
   def withDLCWalletRoutesClient(test: OneArgAsyncTest): FutureOutcome = {
     val host = "localhost"
     val serverPackageF =
-      buildGrpcServer(FileUtil.tmpDir(), host, rpcPassword = "")(getFreshConfig)
+      buildGrpcServer(FileUtil.tmpDir(), host, rpcPassword = grpcPassword)(
+        getFreshConfig)
     val build: () => Future[GrpcClientServerFixture[DLCWalletRoutesClient]] =
       () => buildClient(host, DLCWalletRoutesClient.apply, serverPackageF)
     makeDependentFixture[GrpcClientServerFixture[DLCWalletRoutesClient]](
@@ -213,7 +218,8 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
   def withChainRoutesClient(test: OneArgAsyncTest): FutureOutcome = {
     val host = "localhost"
     val serverPackageF =
-      buildGrpcServer(FileUtil.tmpDir(), host, rpcPassword = "")(getFreshConfig)
+      buildGrpcServer(FileUtil.tmpDir(), host, rpcPassword = grpcPassword)(
+        getFreshConfig)
     val build: () => Future[GrpcClientServerFixture[ChainRoutesClient]] =
       () => buildClient(host, ChainRoutesClient.apply, serverPackageF)
     makeDependentFixture[GrpcClientServerFixture[ChainRoutesClient]](
@@ -224,7 +230,8 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
   def withNodeRoutesClient(test: OneArgAsyncTest): FutureOutcome = {
     val host = "localhost"
     val serverPackageF =
-      buildGrpcServer(FileUtil.tmpDir(), host, rpcPassword = "")(getFreshConfig)
+      buildGrpcServer(FileUtil.tmpDir(), host, rpcPassword = grpcPassword)(
+        getFreshConfig)
     val build: () => Future[GrpcClientServerFixture[NodeRoutesClient]] =
       () => buildClient(host, NodeRoutesClient.apply, serverPackageF)
 
@@ -236,7 +243,8 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
   def withDLCRoutesClient(test: OneArgAsyncTest): FutureOutcome = {
     val host = "localhost"
     val serverPackageF =
-      buildGrpcServer(FileUtil.tmpDir(), host, rpcPassword = "")(getFreshConfig)
+      buildGrpcServer(FileUtil.tmpDir(), host, rpcPassword = grpcPassword)(
+        getFreshConfig)
     val build: () => Future[GrpcClientServerFixture[DLCRoutesClient]] =
       () => buildClient(host, DLCRoutesClient.apply, serverPackageF)
 
@@ -248,7 +256,8 @@ trait ServerGrpcFixture extends NodeTestWithCachedBitcoindNewest {
   def withWalletRoutesClient(test: OneArgAsyncTest): FutureOutcome = {
     val host = "localhost"
     val serverPackageF =
-      buildGrpcServer(FileUtil.tmpDir(), host, rpcPassword = "")(getFreshConfig)
+      buildGrpcServer(FileUtil.tmpDir(), host, rpcPassword = grpcPassword)(
+        getFreshConfig)
     val build: () => Future[GrpcClientServerFixture[WalletRoutesClient]] =
       () => buildClient(host, WalletRoutesClient.apply, serverPackageF)
 

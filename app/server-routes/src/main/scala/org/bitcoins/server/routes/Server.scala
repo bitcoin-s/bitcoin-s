@@ -28,7 +28,6 @@ import org.apache.pekko.http.scaladsl.server.directives.{
 }
 import org.apache.pekko.http.scaladsl.server.directives.Credentials.Missing
 import org.apache.pekko.http.scaladsl.server.{
-  Directive1,
   Directives,
   ExceptionHandler,
   RejectionHandler,
@@ -60,16 +59,10 @@ case class Server(
 
   import system.dispatcher
 
-  if (rpcPassword.isEmpty) {
-    if (rpchost == "localhost" || rpchost == "127.0.0.1") {
-      logger.warn(s"RPC password is not set (rpchost=$rpchost)")
-    } else {
-      require(
-        rpcPassword.nonEmpty,
-        s"RPC password must be set (rpchost=$rpchost)"
-      )
-    }
-  }
+  require(
+    rpcPassword.nonEmpty,
+    s"RPC password must be set (rpchost=$rpchost)"
+  )
 
   /** Handles all server commands by throwing a MethodNotFound */
   private val catchAllHandler: PartialFunction[ServerCommand, StandardRoute] = {
@@ -166,20 +159,10 @@ case class Server(
       }
     }
 
-    val authDirectiveOpt: Option[Directive1[Done]] = {
-      if (rpcPassword.isEmpty) {
-        None
-      } else {
-        Some(authenticateBasic("auth", authenticator))
+    val authenticatedRoute: Route =
+      authenticateBasic("auth", authenticator) { _ =>
+        commonRoute
       }
-    }
-    val authenticatedRoute: Route = authDirectiveOpt match {
-      case Some(authDirective) =>
-        authDirective { case _ =>
-          commonRoute
-        }
-      case None => commonRoute
-    }
 
     DebuggingDirectives.logRequestResult(
       ("http-rpc-server", Logging.DebugLevel)
@@ -242,12 +225,8 @@ case class Server(
       Directives.handleWebSocketMessages(wsHandler)
     }
 
-    if (rpcPassword.isEmpty) {
+    authenticateBasic("auth", authenticator) { _ =>
       commonRoute
-    } else {
-      authenticateBasic("auth", authenticator) { _ =>
-        commonRoute
-      }
     }
   }
 

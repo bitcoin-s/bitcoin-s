@@ -61,8 +61,10 @@ It takes in the actual mnemonic seed, wallet name, and an optional passphrase to
 
 **Example:**
 
+In the commands below, `$PASSWORD` is the server's password: `bitcoin-s.server.password` in your `bitcoin-s.conf`.
+
 ```
-bitcoin-s-cli importseed "never gonna give you up never gonna let you down never gonna run around and desert you never gonna make you cry never gonna" "rickRollWallet" "insecurePassword"
+bitcoin-s-cli --password $PASSWORD importseed "never gonna give you up never gonna let you down never gonna run around and desert you never gonna make you cry never gonna" "rickRollWallet" "insecurePassword"
 ```
 
 #### Restore from XPRV
@@ -73,7 +75,7 @@ It takes in the base58 encoded xprv, wallet name, and an optional passphrase to 
 **Example:**
 
 ```
-bitcoin-s-cli importxprv "xprv9uHRZZhk6KAJC1avXpDAp4MDc3sQKNxDiPvvkX8Br5ngLNv1TxvUxt4cV1rGL5hj6KCesnDYUhd7oWgT11eZG7XnxHrnYeSvkzY7d2bhkJ7" "xprvWallet" "insecurePassword"
+bitcoin-s-cli --password $PASSWORD importxprv "xprv9uHRZZhk6KAJC1avXpDAp4MDc3sQKNxDiPvvkX8Br5ngLNv1TxvUxt4cV1rGL5hj6KCesnDYUhd7oWgT11eZG7XnxHrnYeSvkzY7d2bhkJ7" "xprvWallet" "insecurePassword"
 ```
 
 #### Restore from backup

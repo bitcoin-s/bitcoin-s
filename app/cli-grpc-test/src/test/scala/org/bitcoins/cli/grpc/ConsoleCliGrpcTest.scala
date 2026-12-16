@@ -49,12 +49,12 @@ import java.nio.file.Path
 import scala.concurrent.{ExecutionContext, Future}
 
 class ConsoleCliGrpcTest extends ServerGrpcFixture {
-  private val rpcPassword = "topsecret"
+  private val rpcPassword = grpcPassword
 
   implicit val ec: ExecutionContext = system.dispatcher
   override type GrpcClient = CommonRoutesClient
   override def withFixture(test: OneArgAsyncTest): FutureOutcome = {
-    withCommonRoutesClient(test, rpcPassword = rpcPassword)
+    withCommonRoutesClient(test)
   }
 
   behavior of "ConsoleCliGrpc"

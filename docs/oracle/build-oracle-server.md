@@ -52,7 +52,15 @@ In this example we are going to use `universal:stage` which will produce bash sc
 sbt oracleServer/universal:stage
 ```
 
-This will produce a script to execute bitcoin-s which you can start with
+This will produce a script to execute bitcoin-s.
+
+The oracle server won't start without a password for its API. Set one in `~/.bitcoin-s/bitcoin-s.conf`:
+
+```
+bitcoin-s.oracle.password = "change-me"
+```
+
+Then start the oracle server with
 
 ```bash
 ./app/oracle-server/target/universal/stage/bin/bitcoin-s-oracle-server
@@ -97,13 +105,15 @@ This means we need to forward requests on the host machine to the docker contain
 
 This can be done with the following command
 ```
-docker run -d -p 9998:9998 bitcoin-s-oracle-server:latest
+docker run -d -p 9998:9998 -e BITCOIN_S_ORACLE_RPC_PASSWORD='change-me' bitcoin-s-oracle-server:latest
 ```
+
+In the commands below, `$PASSWORD` is the oracle server's password: `bitcoin-s.oracle.password` in your `bitcoin-s.conf`.
 
 Now you can send requests with `bitcoin-s-cli` or `curl`.
 Here is an example with `bitcoin-s-cli`
 ```
-./bitcoin-s-cli getpublickey
+./bitcoin-s-cli --password $PASSWORD getpublickey
 c9c9fe2772330b0d61a2efbfacabf5cab1137710a69f0e12f1eb3dbb74f7ea54
 ```
 
@@ -145,7 +155,7 @@ You can use bitcoin-s with docker volumes. You can also pass in a custom configu
 
 ```basrc
 docker volume create bitcoin-s
-docker run -p 9998:9998 \
+docker run -p 9998:9998 -e BITCOIN_S_ORACLE_RPC_PASSWORD='change-me' \
 --mount source=bitcoin-s,target=/home/bitcoin-s/ bitcoinscala/bitcoin-s-oracle-server:latest
 ```
 
@@ -166,6 +176,8 @@ docker run -p 9998:9998 \
 --mount type=bind,source=/my/new/config/,target=/home/bitcoin-s/.bitcoin-s/ \
 bitcoinscala/bitcoin-s-oracle-server:latest --conf /home/bitcoin-s/.bitcoin-s/bitcoin-s.conf
 ```
+
+Your configuration must set `bitcoin-s.oracle.password`, since the `BITCOIN_S_ORACLE_RPC_PASSWORD` variable is only read by the default docker configuration.
 
 Note: If you adjust the `bitcoin-s.oracle.rpcport` setting you will need to adjust
 the `-p 9998:9998` port mapping on the docker container to adjust for this.
