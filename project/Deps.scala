@@ -810,13 +810,19 @@ object Deps {
     Compile.slf4j
   )
 
+  val grpcApi = List(
+    Compile.akkaHttp,
+    Compile.akkaStream,
+    Compile.akkaDiscovery,
+    Compile.pekkoGrpc,
+    Compile.slf4j
+  )
+
   val serverGrpc = List(
     // generating and reading the gRPC TLS certificate and key
     Compile.bcpkix,
     Compile.akkaHttp,
     Compile.akkaStream,
-    Compile.akkaDiscovery,
-    Compile.pekkoGrpc,
     Compile.slf4j
   )
 

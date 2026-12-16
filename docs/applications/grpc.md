@@ -19,7 +19,7 @@ By default it listens on `127.0.0.1:10000`, over TLS, and requires the server's 
 ### Services
 
 The services are defined in the `.proto` files in
-[`app/server-grpc/src/main/protobuf`](https://github.com/bitcoin-s/bitcoin-s/tree/master/app/server-grpc/src/main/protobuf).
+[`app/grpc-api/src/main/protobuf`](https://github.com/bitcoin-s/bitcoin-s/tree/master/app/grpc-api/src/main/protobuf).
 All of them are in the `org.bitcoins.server.grpc` package.
 
 | Service | Proto file | Commands |
@@ -142,7 +142,7 @@ tooling from the `.proto` files. The server doesn't offer server reflection, so 
 ```bash
 grpcurl \
   -cacert ~/.bitcoin-s/tls.cert \
-  -import-path app/server-grpc/src/main/protobuf \
+  -import-path app/grpc-api/src/main/protobuf \
   -proto chain_routes.proto \
   -H "authorization: Basic $(printf 'bitcoins:topsecret' | base64)" \
   localhost:10000 org.bitcoins.server.grpc.ChainRoutes/GetBlockCount

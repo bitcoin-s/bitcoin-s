@@ -227,6 +227,7 @@ lazy val `bitcoin-s` = project
     oracleServer,
     oracleServerTest,
     serverRoutes,
+    grpcApi,
     serverGrpc,
     serverGrpcTest,
     lndRpc,
@@ -285,6 +286,7 @@ lazy val `bitcoin-s` = project
     oracleServer,
     oracleServerTest,
     serverRoutes,
+    grpcApi,
     serverGrpc,
     serverGrpcTest,
     lndRpc,
@@ -420,10 +422,16 @@ lazy val serverRoutes = project
   .settings(libraryDependencies ++= Deps.serverRoutes)
   .dependsOn(appCommons, dbCommons, serverGrpc)
 
+// the protobuf definitions, the code generated from them, and what a client
+// needs to connect to the gRPC server; no server implementation
+lazy val grpcApi = project
+  .in(file("app/grpc-api"))
+  .settings(scalacOptions += "-Xsource:3")
+
 lazy val serverGrpc = project
   .in(file("app/server-grpc"))
   .settings(scalacOptions += "-Xsource:3")
-  .dependsOn(coreJVM, dbCommons, appCommons, keyManager)
+  .dependsOn(grpcApi, coreJVM, dbCommons, appCommons, keyManager)
 
 lazy val serverGrpcTest = project
   .in(file("app/server-grpc-test"))
@@ -499,7 +507,7 @@ lazy val cliGrpc = project
   .in(file("app/cli-grpc"))
   .settings(CommonSettings.prodSettings: _*)
   .settings(scalacOptions += "-Xsource:3")
-  .dependsOn(serverGrpc, cli)
+  .dependsOn(grpcApi, cli)
   .enablePlugins(JavaAppPackaging)
 
 lazy val cliGrpcTest = project

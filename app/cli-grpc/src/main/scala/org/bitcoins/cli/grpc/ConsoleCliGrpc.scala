@@ -182,7 +182,6 @@ import org.bitcoins.server.grpc.{
   GetWalletInfoRequest,
   GrpcAuth,
   GrpcClientTls,
-  GrpcTls,
   IncomingOfferListResponse,
   IncomingOffersListRequest,
   IsEmptyRequest,
@@ -241,7 +240,8 @@ object ConsoleCliGrpc {
     * `--tlscert` isn't given: the server's default location
     */
   val defaultTlsCertPath: Path =
-    AppConfig.DEFAULT_BITCOIN_S_DATADIR.resolve(GrpcTls.defaultCertFileName)
+    AppConfig.DEFAULT_BITCOIN_S_DATADIR.resolve(
+      GrpcClientTls.defaultCertFileName)
 
   /** How to connect, from the `--tlscert` and `--notls` options */
   private[grpc] def clientTls(config: Config): Either[String, GrpcClientTls] =

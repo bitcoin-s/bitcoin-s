@@ -33,18 +33,13 @@ import java.math.BigInteger
 import java.net.InetAddress
 import java.nio.file.attribute.PosixFilePermissions
 import java.nio.file.{Files, Path}
-import java.security.cert.{CertificateFactory, X509Certificate}
+import java.security.cert.X509Certificate
 import java.security.spec.ECGenParameterSpec
 import java.security.{KeyPairGenerator, KeyStore, PrivateKey, SecureRandom}
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.Date
-import javax.net.ssl.{
-  KeyManagerFactory,
-  SSLContext,
-  TrustManager,
-  TrustManagerFactory
-}
+import javax.net.ssl.{KeyManagerFactory, SSLContext}
 import scala.jdk.CollectionConverters._
 import scala.util.Using
 
@@ -55,7 +50,7 @@ import scala.util.Using
   */
 object GrpcTls extends BitcoinSLogger {
 
-  val defaultCertFileName: String = "tls.cert"
+  val defaultCertFileName: String = GrpcClientTls.defaultCertFileName
   val defaultKeyFileName: String = "tls.key"
 
   /** Common name of certificates we generate. Used to tell our own generated
@@ -104,7 +99,7 @@ object GrpcTls extends BitcoinSLogger {
       throw new IllegalStateException(
         s"gRPC TLS: found $present but not $missing. Provide both, or delete $present to have a new self-signed pair generated")
     } else {
-      val cert = readCertificate(certPath)
+      val cert = GrpcClientTls.readCertificate(certPath)
       val expired = cert.getNotAfter.toInstant.isBefore(Instant.now())
       if (expired && isGenerated(cert)) {
         logger.info(
@@ -177,19 +172,6 @@ object GrpcTls extends BitcoinSLogger {
     writePem(certPath, cert)
   }
 
-  /** A trust manager that trusts exactly the certificate at `certPath`, for
-    * clients connecting to a server using it
-    */
-  def clientTrustManager(certPath: Path): TrustManager = {
-    val keyStore = KeyStore.getInstance(KeyStore.getDefaultType)
-    keyStore.load(null, null)
-    keyStore.setCertificateEntry("bitcoin-s-grpc", readCertificate(certPath))
-    val tmf =
-      TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm)
-    tmf.init(keyStore)
-    tmf.getTrustManagers.head
-  }
-
   private def serverContext(
       certPath: Path,
       keyPath: Path): HttpsConnectionContext = {
@@ -199,7 +181,7 @@ object GrpcTls extends BitcoinSLogger {
     keyStore.setKeyEntry("bitcoin-s-grpc",
                          readPrivateKey(keyPath),
                          password,
-                         Array(readCertificate(certPath)))
+                         Array(GrpcClientTls.readCertificate(certPath)))
     val kmf =
       KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm)
     kmf.init(keyStore, password)
@@ -240,15 +222,6 @@ object GrpcTls extends BitcoinSLogger {
 
   private def isGenerated(cert: X509Certificate): Boolean =
     cert.getSubjectX500Principal.getName.contains(s"CN=$generatedCommonName")
-
-  private def readCertificate(path: Path): X509Certificate = {
-    Using.resource(Files.newInputStream(path)) { in =>
-      CertificateFactory
-        .getInstance("X.509")
-        .generateCertificate(in)
-        .asInstanceOf[X509Certificate]
-    }
-  }
 
   private def readPrivateKey(path: Path): PrivateKey = {
     val converter = new JcaPEMKeyConverter()
