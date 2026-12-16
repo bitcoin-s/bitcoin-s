@@ -98,7 +98,7 @@ object OracleServerMain extends BitcoinSAppScalaDaemon {
     )
 
   val m = new OracleServerMain(serverCmdLineArgs)
-  m.run()
+  m.runOrExit()
 
   sys.addShutdownHook {
     logger.info(
