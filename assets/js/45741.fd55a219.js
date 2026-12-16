@@ -1,0 +1,1 @@
+(Array.isArray(globalThis.webpackChunkbitcoin_s_website)?globalThis.webpackChunkbitcoin_s_website:globalThis.webpackChunkbitcoin_s_website=[]).push([[45741],{45741(){}}]);
