@@ -2,13 +2,6 @@
 // Add yours with a pull request.
 const users = [
   {
-    caption: "Suredbits",
-    image: "img/suredbits-logo.png",
-    infoLink: "https://suredbits.com",
-    description: "Suredbits uses Bitcoin-S to power their Lightning APIs.",
-    pinned: true,
-  },
-  {
     caption: "Gemini",
     image: "img/gemini-logo.png",
     infoLink: "https://gemini.com",

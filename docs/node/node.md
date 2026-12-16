@@ -8,7 +8,7 @@ Bitcoin-s has node module that allows you to connect to the p2p network.
 ### Neutrino Node
 
 Bitcoin-s has experimental support for neutrino which is a new lite client proposal on the bitcoin p2p network. You can
-read more about how neutrino works [here](https://suredbits.com/neutrino-what-is-it-and-why-we-need-it/). At this time,
+read more about how neutrino works in [BIP 157](https://github.com/bitcoin/bips/blob/master/bip-0157.mediawiki) and [BIP 158](https://github.com/bitcoin/bips/blob/master/bip-0158.mediawiki). At this time,
 bitcoin-s only supports connecting to one trusted peer.
 
 #### Limitations
@@ -89,7 +89,7 @@ val config = ConfigFactory.parseString {
     |        mode = neutrino # neutrino, spv
     |
     |        peers = ["127.0.0.1:$p2pPort"] # a list of peer addresses in form "hostname:portnumber"
-    |        # (e.g. "neutrino.testnet3.suredbits.com:18333")
+    |        # (e.g. "node.example.com:18333")
     |        # Port number is optional, the default value is 8333 for mainnet,
     |        # 18333 for testnet and 18444 for regtest.
     |   }

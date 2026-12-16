@@ -28,7 +28,7 @@ function User({ user }) {
 
 export default function Community() {
   const { siteConfig } = useDocusaurusContext();
-  const { repoUrl, suredbitsSlack, gitterUrl } = siteConfig.customFields;
+  const { repoUrl, gitterUrl } = siteConfig.customFields;
   const editUrl = `${repoUrl}/edit/master/website/src/users.js`;
 
   return (
@@ -42,8 +42,8 @@ export default function Community() {
 
         <h2>Get help</h2>
         <div className="community-grid">
-          <Channel title="Slack" href={suredbitsSlack}>
-            The <code>#bitcoin-s</code> channel in the Suredbits Slack is the quickest way to
+          <Channel title="GitHub Discussions" href={`${repoUrl}/discussions`}>
+            Ask a question, share what you're building or propose an idea. The best place to
             reach the developers.
           </Channel>
           <Channel title="GitHub issues" href={`${repoUrl}/issues`}>
@@ -51,7 +51,7 @@ export default function Community() {
             have hit it already.
           </Channel>
           <Channel title="Gitter" href={gitterUrl}>
-            The older chat room. It's quieter than Slack, but still read.
+            A chat room for quick questions. It's quiet, but still read.
           </Channel>
           <Channel title="Documentation" to="/docs/intro">
             Guides for running the server and using the libraries, and the Scaladoc for every

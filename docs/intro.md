@@ -63,6 +63,5 @@ val address = Bech32Address(spk, MainNet)
 
 ## Getting help
 
-Ask in the `#bitcoin-s` channel of the
-[Suredbits Slack](https://join.slack.com/t/suredbits/shared_invite/zt-eavycu0x-WQL7XOakzQo8tAy7jHHZUw),
-or [open an issue](https://github.com/bitcoin-s/bitcoin-s/issues) on GitHub.
+Ask in [GitHub Discussions](https://github.com/bitcoin-s/bitcoin-s/discussions), or
+[open an issue](https://github.com/bitcoin-s/bitcoin-s/issues) if you found a bug.
