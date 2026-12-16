@@ -1,26 +1,6 @@
 services:
-  web:
-    image: bitcoinscala/wallet-server-ui:latest
-    user: 0:1000
-    restart: on-failure
-    stop_grace_period: 1m
-    volumes:
-      - ./data/wallet:/bitcoin-s
-      - ./data/log:/log
-    environment:
-      LOG_PATH: "/log/"
-      BITCOIN_S_HOME: "/bitcoin-s/"
-      MEMPOOL_API_URL: "http://mempool.space/api"
-      WALLET_SERVER_API_URL: "http://walletserver:9999/"
-      WALLET_SERVER_WS: "ws://walletserver:19999/events"
-      DEFAULT_UI_PASSWORD: $APP_PASSWORD
-      BITCOIN_S_SERVER_RPC_PASSWORD: $APP_PASSWORD
-    ports:
-      - "3002:3002"
-    depends_on:
-      - walletserver
   walletserver:
-    image: bitcoinscala/bitcoin-s-server:latest
+    image: bitcoinscala/bitcoin-s-server:${BITCOIN_S_VERSION:-latest}
     entrypoint: ["/opt/docker/bin/bitcoin-s-server", "--datadir", "/bitcoin-s", "--conf", "/opt/docker/docker-application.conf"]
     user: 0:1000
     restart: on-failure
@@ -37,10 +17,12 @@ services:
       BITCOIN_S_DLCNODE_TOR_CONTROL: "tor:9051"
       BITCOIN_S_DLCNODE_TOR_PASSWORD: "topsecret"
       BITCOIN_S_DLCNODE_TOR_TARGETS: "walletserver:2862"
-      BITCOIN_S_SERVER_RPC_PASSWORD: $APP_PASSWORD
+      BITCOIN_S_SERVER_RPC_PASSWORD: ${APP_PASSWORD:?set APP_PASSWORD to the password for the gRPC API}
       DISABLE_JLINK: "1"
     ports:
-      - "9999:9999"
+      # the gRPC API, only reachable from this machine. BITCOIN_S_GRPC_PORT
+      # changes the port it is published on
+      - "127.0.0.1:${BITCOIN_S_GRPC_PORT:-10000}:10000"
     depends_on:
       - tor
   tor:
