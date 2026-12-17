@@ -114,13 +114,14 @@ and can run commands with it
 
 | Option | Description |
 |---|---|
-| `--password <password>` | the server's `bitcoin-s.server.password` |
+| `--password <password>` | the server's `bitcoin-s.server.password`. If not given, the password is read from the cookie file |
+| `--rpccookiefile <path>` | the server's cookie file, `.cookie` in the default datadir by default |
 | `--rpcport <port>` | the gRPC server's port, `10000` by default |
 | `--tlscert <path>` | the server's TLS certificate to trust, `tls.cert` in the default datadir by default |
 | `--notls` | connect without TLS, for a server with gRPC TLS disabled |
 
 The client always connects to `localhost`. When it runs on the same machine as the server and the
-server uses the default datadir, `--tlscert` isn't needed.
+server uses the default datadir, `--tlscert` and `--rpccookiefile` aren't needed.
 
 ### Not yet supported
 
