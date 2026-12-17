@@ -28,6 +28,8 @@ class OracleServerMain(override val serverArgParser: ServerArgParser)(implicit
     for {
       _ <- conf.start()
       oracle = new DLCOracle()
+      rpcPassword = initRpcPassword(configured = conf.rpcPassword,
+                                    cookiePath = conf.rpcCookiePath)
       routes = Seq(OracleRoutes(oracle), commonRoutes).map(Future.successful)
       server = serverArgParser.rpcPortOpt match {
         case Some(rpcport) =>
@@ -36,7 +38,7 @@ class OracleServerMain(override val serverArgParser: ServerArgParser)(implicit
             handlersF = routes,
             rpcbindOpt = bindConfOpt,
             rpcport = rpcport,
-            rpcPassword = conf.rpcPassword,
+            rpcPassword = rpcPassword,
             wsConfigOpt = None,
             wsSource = Source.empty,
             serverGrpcOpt = None
@@ -47,7 +49,7 @@ class OracleServerMain(override val serverArgParser: ServerArgParser)(implicit
             handlersF = routes,
             rpcbindOpt = bindConfOpt,
             rpcport = conf.rpcPort,
-            rpcPassword = conf.rpcPassword,
+            rpcPassword = rpcPassword,
             wsConfigOpt = None,
             wsSource = Source.empty,
             serverGrpcOpt = None
@@ -70,6 +72,7 @@ class OracleServerMain(override val serverArgParser: ServerArgParser)(implicit
         case Some(bindings) => bindings.stop()
         case None           => Future.unit
       }
+      _ = deleteRpcCookie()
     } yield {
       logger.info(s"Stopped DLC Oracle")
       ()

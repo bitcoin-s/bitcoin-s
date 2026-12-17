@@ -157,7 +157,8 @@ class WebsocketTests extends BitcoinSServerMainBitcoindFixture {
       val cliConfig = Config(rpcPortOpt = Some(server.rpcPort),
                              rpcPassword = "wrong password",
                              tlsCertOpt = None,
-                             noTls = false)
+                             noTls = false,
+                             rpcCookieFileOpt = None)
       val cliResponse = exec(GetNewAddress(labelOpt = None), cliConfig)
 
       assert(cliResponse.isFailure)
@@ -173,7 +174,8 @@ class WebsocketTests extends BitcoinSServerMainBitcoindFixture {
       val cliConfig = Config(rpcPortOpt = Some(server.rpcPort),
                              rpcPassword = server.conf.rpcPassword,
                              tlsCertOpt = None,
-                             noTls = false)
+                             noTls = false,
+                             rpcCookieFileOpt = None)
 
       val req = buildReq(server)
       val notificationsF: (
@@ -214,7 +216,8 @@ class WebsocketTests extends BitcoinSServerMainBitcoindFixture {
       val cliConfig = Config(rpcPortOpt = Some(server.rpcPort),
                              rpcPassword = server.conf.rpcPassword,
                              tlsCertOpt = None,
-                             noTls = false)
+                             noTls = false,
+                             rpcCookieFileOpt = None)
 
       val req = buildReq(server)
       val tuple: (
@@ -259,7 +262,8 @@ class WebsocketTests extends BitcoinSServerMainBitcoindFixture {
       val cliConfig = Config(rpcPortOpt = Some(server.rpcPort),
                              rpcPassword = server.conf.rpcPassword,
                              tlsCertOpt = None,
-                             noTls = false)
+                             noTls = false,
+                             rpcCookieFileOpt = None)
 
       val req = buildReq(server)
       val tuple: (
@@ -303,7 +307,8 @@ class WebsocketTests extends BitcoinSServerMainBitcoindFixture {
     val cliConfig = Config(rpcPortOpt = Some(server.rpcPort),
                            rpcPassword = server.conf.rpcPassword,
                            tlsCertOpt = None,
-                           noTls = false)
+                           noTls = false,
+                           rpcCookieFileOpt = None)
 
     val req = buildReq(server)
     val tuple: (
@@ -347,7 +352,8 @@ class WebsocketTests extends BitcoinSServerMainBitcoindFixture {
       val cliConfig = Config(rpcPortOpt = Some(server.rpcPort),
                              rpcPassword = server.conf.rpcPassword,
                              tlsCertOpt = None,
-                             noTls = false)
+                             noTls = false,
+                             rpcCookieFileOpt = None)
 
       val req = buildReq(server)
       val tuple: (
@@ -387,7 +393,8 @@ class WebsocketTests extends BitcoinSServerMainBitcoindFixture {
       val cliConfig = Config(rpcPortOpt = Some(server.rpcPort),
                              rpcPassword = server.conf.rpcPassword,
                              tlsCertOpt = None,
-                             noTls = false)
+                             noTls = false,
+                             rpcCookieFileOpt = None)
 
       val req = buildReq(server)
       val notificationsF: (
@@ -448,7 +455,8 @@ class WebsocketTests extends BitcoinSServerMainBitcoindFixture {
     val cliConfig = Config(rpcPortOpt = Some(server.rpcPort),
                            rpcPassword = server.conf.rpcPassword,
                            tlsCertOpt = None,
-                           noTls = false)
+                           noTls = false,
+                           rpcCookieFileOpt = None)
 
     // The wallet clears its rescan flag before it sends RescanComplete, so
     // waiting for the flag and then closing the socket can close it before
@@ -557,7 +565,8 @@ class WebsocketTests extends BitcoinSServerMainBitcoindFixture {
     val cliConfig = Config(rpcPortOpt = Some(server.rpcPort),
                            rpcPassword = server.conf.rpcPassword,
                            tlsCertOpt = None,
-                           noTls = false)
+                           noTls = false,
+                           rpcCookieFileOpt = None)
 
     val req = buildReq(server)
     val notificationsF: (

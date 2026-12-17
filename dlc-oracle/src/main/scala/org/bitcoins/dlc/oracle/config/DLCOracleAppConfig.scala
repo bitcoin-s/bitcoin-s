@@ -2,6 +2,7 @@ package org.bitcoins.dlc.oracle.config
 
 import com.typesafe.config.Config
 import org.bitcoins.commons.config.AppConfigFactory
+import org.bitcoins.commons.util.RpcCookie
 import org.bitcoins.core.api.dlcoracle.db.EventOutcomeDbHelper
 import org.bitcoins.core.config._
 import org.bitcoins.core.hd.HDPurpose
@@ -124,7 +125,15 @@ case class DLCOracleAppConfig(
     }
   }
 
+  /** The configured RPC password. If it is empty, the server generates one at
+    * startup in [[rpcCookiePath]].
+    */
   def rpcPassword: String = config.getString("bitcoin-s.oracle.password")
+
+  /** Where the server writes its generated password when [[rpcPassword]] is
+    * empty, see [[RpcCookie]]
+    */
+  def rpcCookiePath: Path = baseDatadir.resolve(RpcCookie.oracleServerFileName)
 
   lazy val kmParams: KeyManagerParams =
     KeyManagerParams(

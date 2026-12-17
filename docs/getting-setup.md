@@ -104,7 +104,8 @@ After building your bitcoin-s server and properly configuring it to be in `neutr
 ./app/server/target/universal/stage/bin/bitcoin-s-server
 ```
 
-and once this is done, you should be able to communicate with the server using
+and once this is done, you should be able to communicate with the server using the CLI, which
+authenticates with the password the server writes to `$HOME/.bitcoin-s/.cookie`:
 
 ```bashrc
 ./app/cli/target/universal/stage/bin/bitcoin-s-cli getnewaddress

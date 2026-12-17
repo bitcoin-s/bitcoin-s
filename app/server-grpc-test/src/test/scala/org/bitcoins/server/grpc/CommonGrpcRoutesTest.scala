@@ -162,6 +162,26 @@ class CommonGrpcRoutesTest extends ServerGrpcFixture {
       }
   }
 
+  it must "refuse to start without a password, even on a loopback address" in {
+    clientServer =>
+      assertThrows[IllegalArgumentException] {
+        new ServerGrpc(
+          datadir = FileUtil.tmpDir().toPath,
+          rpchost = "127.0.0.1",
+          port = 0,
+          rpcPassword = "",
+          tlsOpt = Some(freshTls().context),
+          chainApi = MockChainApi,
+          network = network,
+          startedTorConfigF = Future.unit,
+          nodeApiF = Future.successful(MockNodeApi),
+          dlcNodeF = Future.successful(MockDLCNodeApi.fresh()),
+          walletApiF = Future.successful(clientServer.walletApi),
+          walletLoaderApiF = Future.successful(clientServer.walletLoader)
+        )
+      }
+  }
+
   private case class TestTls(certPath: Path, context: HttpsConnectionContext)
 
   /** A self-signed certificate and key generated in a fresh temp directory */

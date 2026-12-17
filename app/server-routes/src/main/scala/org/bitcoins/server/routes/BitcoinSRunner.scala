@@ -1,9 +1,11 @@
 package org.bitcoins.server.routes
 
 import org.apache.pekko.actor.ActorSystem
-import org.bitcoins.commons.util.{BitcoinSLogger, ServerArgParser}
+import org.bitcoins.commons.util.{BitcoinSLogger, RpcCookie, ServerArgParser}
 import org.bitcoins.core.util.{EnvUtil, StartStopAsync}
 
+import java.nio.file.Path
+import java.util.concurrent.atomic.AtomicReference
 import scala.concurrent.{ExecutionContext, Future}
 
 trait BitcoinSRunner[T] extends StartStopAsync[T] with BitcoinSLogger {
@@ -51,4 +53,31 @@ trait BitcoinSRunner[T] extends StartStopAsync[T] with BitcoinSLogger {
 
 trait BitcoinSServerRunner[T] extends BitcoinSRunner[T] {
   protected def serverArgParser: ServerArgParser
+
+  /** The cookie file this server wrote, if it has written one. Empty when a
+    * password is configured, or when the server stops before it got as far as
+    * generating a password. We must not delete a cookie file in those cases, as
+    * it isn't ours: another server using the same datadir may have written it.
+    */
+  private val writtenCookieOpt: AtomicReference[Option[Path]] =
+    new AtomicReference(None)
+
+  /** The password clients must authenticate with: `configured`, or if that is
+    * empty, one generated in a cookie file at `cookiePath`. Call
+    * [[deleteRpcCookie]] when the server stops.
+    */
+  protected def initRpcPassword(
+      configured: String,
+      cookiePath: Path): String = {
+    val (password, wroteCookie) =
+      RpcCookie.passwordOrCookie(configured = configured,
+                                 cookiePath = cookiePath)
+    if (wroteCookie) writtenCookieOpt.set(Some(cookiePath))
+    password
+  }
+
+  /** Deletes the cookie file if [[initRpcPassword]] wrote one */
+  protected def deleteRpcCookie(): Unit = {
+    writtenCookieOpt.getAndSet(None).foreach(RpcCookie.delete)
+  }
 }

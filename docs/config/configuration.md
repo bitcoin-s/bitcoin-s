@@ -352,7 +352,9 @@ bitcoin-s {
         # The ip address we bind the websocket server too
         wsbind = "127.0.0.1"
         
-        # The basic auth password. It must me must be non empty.
+        # The password clients authenticate with, for both the gRPC API and the
+        # JSON RPC. If empty, the server generates a random password at startup
+        # and writes it to .cookie in the datadir, where local clients read it.
         password = topsecret
 
         grpc {
@@ -389,7 +391,9 @@ bitcoin-s {
         # The ip address we bind our server too
         rpcbind = "127.0.0.1"
 
-        # The basic auth password. It must me must be non empty.
+        # The password clients authenticate with. If empty, the oracle server
+        # generates a random password at startup and writes it to
+        # .oracle_cookie in the datadir, where local clients read it.
         password = supersecret
 
         hikari-logging = true

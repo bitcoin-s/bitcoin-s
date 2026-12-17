@@ -6,7 +6,7 @@ import org.apache.pekko.http.scaladsl.HttpsConnectionContext
 import org.bitcoins.chain.config.ChainAppConfig
 import org.bitcoins.commons.config.AppConfig.DEFAULT_BITCOIN_S_CONF_FILE
 import org.bitcoins.commons.config.{AppConfig, ConfigOps}
-import org.bitcoins.commons.util.{BitcoinSLogger, ServerArgParser}
+import org.bitcoins.commons.util.{BitcoinSLogger, RpcCookie, ServerArgParser}
 import org.bitcoins.core.config.NetworkParameters
 import org.bitcoins.core.util.{StartStopAsync, TimeUtil}
 import org.bitcoins.dlc.node.config.DLCNodeAppConfig
@@ -177,7 +177,15 @@ case class BitcoinSAppConfig(
     }
   }
 
+  /** The configured RPC password. If it is empty, the server generates one at
+    * startup in [[rpcCookiePath]].
+    */
   def rpcPassword: String = config.getString("bitcoin-s.server.password")
+
+  /** Where the server writes its generated password when [[rpcPassword]] is
+    * empty, see [[RpcCookie]]
+    */
+  def rpcCookiePath: Path = baseDatadir.resolve(RpcCookie.serverFileName)
 
   /** The port the gRPC server binds on, 0 to let the OS pick one */
   def grpcPort: Int = config.getInt("bitcoin-s.server.grpc.port")

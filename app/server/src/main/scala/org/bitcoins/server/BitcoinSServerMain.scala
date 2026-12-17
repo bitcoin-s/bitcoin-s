@@ -146,6 +146,7 @@ class BitcoinSServerMain(override val serverArgParser: ServerArgParser)(implicit
         case Some(bindings) => bindings.stop()
         case None           => Future.unit
       }
+      _ = deleteRpcCookie()
       _ <- conf.stop()
       _ = logger.info(s"Stopped ${nodeConf.nodeType.shortName} node")
     } yield {
@@ -560,11 +561,14 @@ class BitcoinSServerMain(override val serverArgParser: ServerArgParser)(implicit
     val wsServerConfig =
       WsServerConfig(wsBindConfOpt.getOrElse("localhost"), wsPort = wsPort)
 
+    val rpcPassword = initRpcPassword(configured = conf.rpcPassword,
+                                      cookiePath = conf.rpcCookiePath)
+
     val serverGrpc = new ServerGrpc(
       datadir = conf.baseDatadir,
       rpchost = conf.grpcBind,
       port = conf.grpcPort,
-      rpcPassword = conf.rpcPassword,
+      rpcPassword = rpcPassword,
       tlsOpt = conf.grpcTlsOpt,
       chainApi = chainApi,
       network = nodeConf.network,
@@ -582,7 +586,7 @@ class BitcoinSServerMain(override val serverArgParser: ServerArgParser)(implicit
       handlersF = handlers,
       rpcbindOpt = rpcBindConfOpt,
       rpcport = rpcport,
-      rpcPassword = conf.rpcPassword,
+      rpcPassword = rpcPassword,
       wsConfigOpt = Some(wsServerConfig),
       wsSource = wsSource,
       serverGrpcOpt = Some(serverGrpc)

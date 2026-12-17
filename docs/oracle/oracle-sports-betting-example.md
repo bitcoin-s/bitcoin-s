@@ -47,8 +47,10 @@ To do this, we need to use the `createenumannouncement` rpc. This RPC takes 3 pa
 
 with all of this information, we can create the announcement with `bitcoin-s-cli`!
 
+```
 ./bitcoin-s-cli createenumannouncement 2022-championship-boxing "2022-06-16T00:00:00Z" "Rocky_win,Drago_win,other"
 fdd824c358412e9c9dc12942a9e1ed030c7bf4ff10f80b0228f9674245ae15d8a956bae6fa0186994d7e12a3b0793b67ebad83d735e9232d9e15eda5c2948d4b8a042a5eb923f087791a31409523431b28dc20af6871f515715ab0e6219c971ee4cb75cbfdd8225f00010a9e74e8c52ae90846cedbb2af3d2e0edc2234a8b4ef240c4fcfbe4f31c693be62aa7280fdd8061c000309526f636b795f77696e09447261676f5f77696e056f7468657218323032322d6368616d70696f6e736869702d626f78696e67
+```
 
 Yay! The hex string returned is an oracle announcement.
 Publish it wherever the people who will enter DLCs with your oracle can find it.

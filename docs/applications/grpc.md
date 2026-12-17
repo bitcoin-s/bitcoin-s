@@ -80,9 +80,12 @@ sent in plaintext. The server refuses to start if TLS is off and `bind` is anyth
 
 #### Authentication
 
-Clients authenticate with HTTP basic auth using the server's `bitcoin-s.server.password`, sent in
-the `authorization` metadata of each call. The username is not checked; `bitcoin-s-cli-grpc` sends
-`bitcoins`. If the password is empty, authentication is disabled and the server logs a warning.
+Clients authenticate with HTTP basic auth, sent in the `authorization` metadata of each call. The
+username is not checked; `bitcoin-s-cli-grpc` sends `bitcoins`. The password is
+`bitcoin-s.server.password`, or if that is empty, a random password the server generates at startup
+and writes to `.cookie` in the datadir (`~/.bitcoin-s/.cookie` by default), readable only by the
+server's user. `bitcoin-s-cli-grpc` uses `--password` if given, otherwise it reads the cookie
+(`--rpccookiefile` to point it elsewhere).
 
 ## bitcoin-s-cli-grpc
 
@@ -111,13 +114,14 @@ and can run commands with it
 
 | Option | Description |
 |---|---|
-| `--password <password>` | the server's `bitcoin-s.server.password` |
+| `--password <password>` | the server's `bitcoin-s.server.password`. If not given, the password is read from the cookie file |
+| `--rpccookiefile <path>` | the server's cookie file, `.cookie` in the default datadir by default |
 | `--rpcport <port>` | the gRPC server's port, `10000` by default |
 | `--tlscert <path>` | the server's TLS certificate to trust, `tls.cert` in the default datadir by default |
 | `--notls` | connect without TLS, for a server with gRPC TLS disabled |
 
 The client always connects to `localhost`. When it runs on the same machine as the server and the
-server uses the default datadir, `--tlscert` isn't needed.
+server uses the default datadir, `--tlscert` and `--rpccookiefile` aren't needed.
 
 ### Not yet supported
 

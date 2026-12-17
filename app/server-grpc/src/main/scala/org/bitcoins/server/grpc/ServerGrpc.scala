@@ -41,7 +41,8 @@ import scala.concurrent.Future
   * @param port
   *   the port to bind the server on (use 0 for a random available port)
   * @param rpcPassword
-  *   the password required for HTTP Basic authentication on gRPC requests
+  *   the password required for HTTP Basic authentication on gRPC requests. Must
+  *   not be empty.
   * @param tlsOpt
   *   the TLS context to serve gRPC over, see [[GrpcTls]]. Serving without TLS
   *   sends the password in the clear, so it is only allowed when `rpchost` is a
@@ -87,16 +88,10 @@ class ServerGrpc(
     s"gRPC TLS must be enabled when binding to a non-loopback address, the password would otherwise be sent in plaintext (rpchost=$rpchost)"
   )
 
-  if (rpcPassword.isEmpty) {
-    if (NetworkUtil.isLoopbackAddress(rpchost)) {
-      logger.warn(s"RPC password is not set (rpchost=$rpchost)")
-    } else {
-      require(
-        rpcPassword.nonEmpty,
-        s"RPC password must be set (rpchost=$rpchost)"
-      )
-    }
-  }
+  require(
+    rpcPassword.nonEmpty,
+    s"RPC password must be set, configure bitcoin-s.server.password (rpchost=$rpchost)"
+  )
 
   /** The port the server is listening on once started, otherwise the configured
     * port. These differ when the configured port is 0.
@@ -172,18 +167,11 @@ class ServerGrpc(
   }
 
   private val authedHandlerF: Future[HttpRequest => Future[HttpResponse]] =
-    handlerF.map { handler =>
-      if (rpcPassword.isEmpty) {
-        logger.warn(
-          s"gRPC authentication is disabled because bitcoin-s.server.password is empty (host=$rpchost, port=$port)"
-        )
-        handler
-      } else { request =>
-        if (isAuthenticated(request)) {
-          handler.apply(request)
-        } else {
-          Future.successful(unauthenticatedResponse)
-        }
+    handlerF.map { handler => request =>
+      if (isAuthenticated(request)) {
+        handler.apply(request)
+      } else {
+        Future.successful(unauthenticatedResponse)
       }
     }
 
