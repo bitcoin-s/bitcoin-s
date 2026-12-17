@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://www.googletagmanager.com">
 <script async src="https://www.googletagmanager.com/gtag/js?id=UA-61958686-2"></script>
 <script>function gtag(){dataLayer.push(arguments)}window.dataLayer=window.dataLayer||[],gtag("js",new Date),gtag("config","UA-61958686-2",{})</script><link rel="stylesheet" href="/assets/css/styles.b02f5b3b.css">
-<script src="/assets/js/runtime~main.dfb828bf.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.371aaa11.js" defer="defer"></script>
 <script src="/assets/js/main.16298ee1.js" defer="defer"></script>
 </head>
 <body>
@@ -44,9 +44,12 @@ name, add it to <code>extra-hosts</code> and delete the old <code>tls.cert</code
 <p>TLS can only be turned off when <code>bind</code> is a loopback address, since the password would otherwise be
 sent in plaintext. The server refuses to start if TLS is off and <code>bind</code> is anything else.</p>
 <h4 class="anchor anchorTargetStickyNavbar_Vzrq" id="authentication">Authentication<a href="#authentication" class="hash-link" aria-label="Direct link to Authentication" title="Direct link to Authentication" translate="no">​</a></h4>
-<p>Clients authenticate with HTTP basic auth using the server&#x27;s <code>bitcoin-s.server.password</code>, sent in
-the <code>authorization</code> metadata of each call. The username is not checked; <code>bitcoin-s-cli-grpc</code> sends
-<code>bitcoins</code>. If the password is empty, authentication is disabled and the server logs a warning.</p>
+<p>Clients authenticate with HTTP basic auth, sent in the <code>authorization</code> metadata of each call. The
+username is not checked; <code>bitcoin-s-cli-grpc</code> sends <code>bitcoins</code>. The password is
+<code>bitcoin-s.server.password</code>, or if that is empty, a random password the server generates at startup
+and writes to <code>.cookie</code> in the datadir (<code>~/.bitcoin-s/.cookie</code> by default), readable only by the
+server&#x27;s user. <code>bitcoin-s-cli-grpc</code> uses <code>--password</code> if given, otherwise it reads the cookie
+(<code>--rpccookiefile</code> to point it elsewhere).</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="bitcoin-s-cli-grpc">bitcoin-s-cli-grpc<a href="#bitcoin-s-cli-grpc" class="hash-link" aria-label="Direct link to bitcoin-s-cli-grpc" title="Direct link to bitcoin-s-cli-grpc" translate="no">​</a></h2>
 <p><code>bitcoin-s-cli-grpc</code> is the command line client for the gRPC API. It&#x27;s included in each
 <a href="https://github.com/bitcoin-s/bitcoin-s/releases/latest" target="_blank" rel="noopener noreferrer" class="">release</a>. <code>--help</code> lists its commands.</p>
@@ -57,9 +60,9 @@ the <code>authorization</code> metadata of each call. The username is not checke
 <p>and can run commands with it</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">./app/cli-grpc/target/universal/stage/bin/bitcoin-s-cli-grpc getblockcount </span><span class="token parameter variable" style="color:#36acaa">--password</span><span class="token plain"> topsecret</span><br></div></code></pre></div></div>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="options">Options<a href="#options" class="hash-link" aria-label="Direct link to Options" title="Direct link to Options" translate="no">​</a></h3>
-<table><thead><tr><th>Option</th><th>Description</th></tr></thead><tbody><tr><td><code>--password &lt;password&gt;</code></td><td>the server&#x27;s <code>bitcoin-s.server.password</code></td></tr><tr><td><code>--rpcport &lt;port&gt;</code></td><td>the gRPC server&#x27;s port, <code>10000</code> by default</td></tr><tr><td><code>--tlscert &lt;path&gt;</code></td><td>the server&#x27;s TLS certificate to trust, <code>tls.cert</code> in the default datadir by default</td></tr><tr><td><code>--notls</code></td><td>connect without TLS, for a server with gRPC TLS disabled</td></tr></tbody></table>
+<table><thead><tr><th>Option</th><th>Description</th></tr></thead><tbody><tr><td><code>--password &lt;password&gt;</code></td><td>the server&#x27;s <code>bitcoin-s.server.password</code>. If not given, the password is read from the cookie file</td></tr><tr><td><code>--rpccookiefile &lt;path&gt;</code></td><td>the server&#x27;s cookie file, <code>.cookie</code> in the default datadir by default</td></tr><tr><td><code>--rpcport &lt;port&gt;</code></td><td>the gRPC server&#x27;s port, <code>10000</code> by default</td></tr><tr><td><code>--tlscert &lt;path&gt;</code></td><td>the server&#x27;s TLS certificate to trust, <code>tls.cert</code> in the default datadir by default</td></tr><tr><td><code>--notls</code></td><td>connect without TLS, for a server with gRPC TLS disabled</td></tr></tbody></table>
 <p>The client always connects to <code>localhost</code>. When it runs on the same machine as the server and the
-server uses the default datadir, <code>--tlscert</code> isn&#x27;t needed.</p>
+server uses the default datadir, <code>--tlscert</code> and <code>--rpccookiefile</code> aren&#x27;t needed.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="not-yet-supported">Not yet supported<a href="#not-yet-supported" class="hash-link" aria-label="Direct link to Not yet supported" title="Direct link to Not yet supported" translate="no">​</a></h3>
 <p>A few commands, such as <code>stop</code> and <code>contact-remove</code>, aren&#x27;t available over gRPC yet;
 <code>bitcoin-s-cli-grpc</code> reports that they are not supported in gRPC mode. The oracle server&#x27;s

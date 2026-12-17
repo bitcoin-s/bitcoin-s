@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://www.googletagmanager.com">
 <script async src="https://www.googletagmanager.com/gtag/js?id=UA-61958686-2"></script>
 <script>function gtag(){dataLayer.push(arguments)}window.dataLayer=window.dataLayer||[],gtag("js",new Date),gtag("config","UA-61958686-2",{})</script><link rel="stylesheet" href="/assets/css/styles.b02f5b3b.css">
-<script src="/assets/js/runtime~main.dfb828bf.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.371aaa11.js" defer="defer"></script>
 <script src="/assets/js/main.16298ee1.js" defer="defer"></script>
 </head>
 <body>
@@ -68,7 +68,8 @@ To use a neutrino server you need to be paired with bitcoin nodes that serve com
 To use your own node instead, run `bitcoind` with `peerblockfilters=1` and `blockfilterindex=1` and set `bitcoin-s.node.peers = [&quot;host:port&quot;]` in `$HOME/.bitcoin-s/bitcoin-s.conf`, or use the bitcoind backend option.
 <p>After building your bitcoin-s server and properly configuring it to be in <code>neutrino</code> mode you can start your server with:</p>
 <div class="language-bashrc codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bashrc codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">./app/server/target/universal/stage/bin/bitcoin-s-server</span><br></div></code></pre></div></div>
-<p>and once this is done, you should be able to communicate with the server using</p>
+<p>and once this is done, you should be able to communicate with the server using the CLI, which
+authenticates with the password the server writes to <code>$HOME/.bitcoin-s/.cookie</code>:</p>
 <div class="language-bashrc codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bashrc codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">./app/cli/target/universal/stage/bin/bitcoin-s-cli getnewaddress</span><br></div></code></pre></div></div>
 </div></div></details>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="bitcoind-backend">Bitcoind Backend<a href="#bitcoind-backend" class="hash-link" aria-label="Direct link to Bitcoind Backend" title="Direct link to Bitcoind Backend" translate="no">​</a></h3>

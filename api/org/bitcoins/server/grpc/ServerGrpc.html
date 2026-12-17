@@ -4,7 +4,8 @@ var toRoot = '../../../../';</script></head><body><div id="search"><span id="doc
   the Bitcoin-S data directory</p></dd><dt class="param">rpchost</dt><dd class="cmt"><p>
   the host to bind the server on</p></dd><dt class="param">port</dt><dd class="cmt"><p>
   the port to bind the server on (use 0 for a random available port)</p></dd><dt class="param">rpcPassword</dt><dd class="cmt"><p>
-  the password required for HTTP Basic authentication on gRPC requests</p></dd><dt class="param">tlsOpt</dt><dd class="cmt"><p>
+  the password required for HTTP Basic authentication on gRPC requests. Must
+  not be empty.</p></dd><dt class="param">tlsOpt</dt><dd class="cmt"><p>
   the TLS context to serve gRPC over, see <a href="GrpcTls$.html" name="org.bitcoins.server.grpc.GrpcTls" id="org.bitcoins.server.grpc.GrpcTls" class="extype">GrpcTls</a>. Serving without TLS
   sends the password in the clear, so it is only allowed when <code>rpchost</code> is a
   loopback address.</p></dd><dt class="param">chainApi</dt><dd class="cmt"><p>
