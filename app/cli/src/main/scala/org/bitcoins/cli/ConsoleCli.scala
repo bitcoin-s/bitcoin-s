@@ -2221,7 +2221,9 @@ object ConsoleCli extends BitcoinSLogger {
     config.rpcCookieFileOpt.getOrElse {
       val fileName = config.command match {
         case _: OracleServerCliCommand => RpcCookie.oracleServerFileName
-        case _                         => RpcCookie.serverFileName
+        case _: AppServerCliCommand | _: ServerlessCliCommand |
+            _: CliGrpcCommand =>
+          RpcCookie.serverFileName
       }
       AppConfig.DEFAULT_BITCOIN_S_DATADIR.resolve(fileName)
     }

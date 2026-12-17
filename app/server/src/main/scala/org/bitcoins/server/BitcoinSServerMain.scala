@@ -17,7 +17,7 @@ import org.bitcoins.chain.blockchain.ChainHandler
 import org.bitcoins.chain.config.ChainAppConfig
 import org.bitcoins.commons.jsonmodels.bitcoind.GetBlockChainInfoResult
 import org.bitcoins.commons.jsonmodels.ws.WsNotification
-import org.bitcoins.commons.util.{DatadirParser, RpcCookie, ServerArgParser}
+import org.bitcoins.commons.util.{DatadirParser, ServerArgParser}
 import org.bitcoins.core.api.chain.ChainApi
 import org.bitcoins.core.api.node.{
   InternalImplementationNodeType,
@@ -146,10 +146,7 @@ class BitcoinSServerMain(override val serverArgParser: ServerArgParser)(implicit
         case Some(bindings) => bindings.stop()
         case None           => Future.unit
       }
-      _ = if (wroteCookie) {
-        RpcCookie.delete(conf.rpcCookiePath)
-        wroteCookie = false
-      }
+      _ = deleteRpcCookie()
       _ <- conf.stop()
       _ = logger.info(s"Stopped ${nodeConf.nodeType.shortName} node")
     } yield {
@@ -494,11 +491,6 @@ class BitcoinSServerMain(override val serverArgParser: ServerArgParser)(implicit
 
   private var serverBindingsOpt: Option[ServerBindings] = None
 
-  /** Whether we generated the RPC password in
-    * [[BitcoinSAppConfig.rpcCookiePath]], which we delete on [[stop]]
-    */
-  @volatile private var wroteCookie: Boolean = false
-
   private def serverBindings: ServerBindings = {
     serverBindingsOpt.getOrElse(
       sys.error(s"BitcoinSServerMain has not been started"))
@@ -569,10 +561,8 @@ class BitcoinSServerMain(override val serverArgParser: ServerArgParser)(implicit
     val wsServerConfig =
       WsServerConfig(wsBindConfOpt.getOrElse("localhost"), wsPort = wsPort)
 
-    val (rpcPassword, wroteCookieNow) =
-      RpcCookie.passwordOrCookie(configured = conf.rpcPassword,
-                                 cookiePath = conf.rpcCookiePath)
-    wroteCookie = wroteCookieNow
+    val rpcPassword = initRpcPassword(configured = conf.rpcPassword,
+                                      cookiePath = conf.rpcCookiePath)
 
     val serverGrpc = new ServerGrpc(
       datadir = conf.baseDatadir,

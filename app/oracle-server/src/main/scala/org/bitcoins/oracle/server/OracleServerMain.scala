@@ -2,7 +2,7 @@ package org.bitcoins.oracle.server
 
 import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.stream.scaladsl.Source
-import org.bitcoins.commons.util.{DatadirParser, RpcCookie, ServerArgParser}
+import org.bitcoins.commons.util.{DatadirParser, ServerArgParser}
 import org.bitcoins.dlc.oracle.DLCOracle
 import org.bitcoins.dlc.oracle.config.DLCOracleAppConfig
 import org.bitcoins.server.routes.{BitcoinSServerRunner, CommonRoutes, Server}
@@ -28,10 +28,8 @@ class OracleServerMain(override val serverArgParser: ServerArgParser)(implicit
     for {
       _ <- conf.start()
       oracle = new DLCOracle()
-      (rpcPassword, wroteCookieNow) = RpcCookie.passwordOrCookie(
-        configured = conf.rpcPassword,
-        cookiePath = conf.rpcCookiePath)
-      _ = { wroteCookie = wroteCookieNow }
+      rpcPassword = initRpcPassword(configured = conf.rpcPassword,
+                                    cookiePath = conf.rpcCookiePath)
       routes = Seq(OracleRoutes(oracle), commonRoutes).map(Future.successful)
       server = serverArgParser.rpcPortOpt match {
         case Some(rpcport) =>
@@ -67,11 +65,6 @@ class OracleServerMain(override val serverArgParser: ServerArgParser)(implicit
   }
   private var serverBindingsOpt: Option[ServerBindings] = None
 
-  /** Whether we generated the RPC password in
-    * [[DLCOracleAppConfig.rpcCookiePath]], which we delete on [[stop]]
-    */
-  @volatile private var wroteCookie: Boolean = false
-
   override def stop(): Future[Unit] = {
     for {
       _ <- conf.stop()
@@ -79,10 +72,7 @@ class OracleServerMain(override val serverArgParser: ServerArgParser)(implicit
         case Some(bindings) => bindings.stop()
         case None           => Future.unit
       }
-      _ = if (wroteCookie) {
-        RpcCookie.delete(conf.rpcCookiePath)
-        wroteCookie = false
-      }
+      _ = deleteRpcCookie()
     } yield {
       logger.info(s"Stopped DLC Oracle")
       ()
