@@ -104,11 +104,18 @@ TaskKeys.downloadBitcoind := {
             )
           else if (Properties.isMac)
             Map(
-            "29.5" -> ( if (isAarch64) "3bef18d92a297f1728ae893d13227539d9226132ac764467847e268280e643b3" else "ac42a4e8b8d6a983035a21982ce507ae5a1e3741beebfc58925bcf15146db529"),
-              "30.5" -> (if (isAarch64) "4c69d3519af2dafe94b695a8c128dd7756a8ded73799fae609085f2e4aeb5a9e"
-              else "02b315c0eac29b2a0e677d232579f5a49ba9b48c55d1c7e4266530223bb2f463"),
-              "31.3" -> (if (isAarch64) "f932dcdf49c8ec7620551c297ea273c2a67da696c9a06743905fe0372780b7a0"
-              else "8b1a32bc5aa1cf37ee12ee5417b367fd34c420aadcf934994aa96396adab6187")
+              "29.5" -> (if (isAarch64)
+                           "3bef18d92a297f1728ae893d13227539d9226132ac764467847e268280e643b3"
+                         else
+                           "ac42a4e8b8d6a983035a21982ce507ae5a1e3741beebfc58925bcf15146db529"),
+              "30.5" -> (if (isAarch64)
+                           "4c69d3519af2dafe94b695a8c128dd7756a8ded73799fae609085f2e4aeb5a9e"
+                         else
+                           "02b315c0eac29b2a0e677d232579f5a49ba9b48c55d1c7e4266530223bb2f463"),
+              "31.3" -> (if (isAarch64)
+                           "f932dcdf49c8ec7620551c297ea273c2a67da696c9a06743905fe0372780b7a0"
+                         else
+                           "8b1a32bc5aa1cf37ee12ee5417b367fd34c420aadcf934994aa96396adab6187")
             )
           else if (Properties.isWin)
             Map(
@@ -128,7 +135,7 @@ TaskKeys.downloadBitcoind := {
             "--directory",
             binaryDir.toString
           )
-          //val extractCommand = s"""tar -xzf \"$archiveLocation\" --directory \"$binaryDir\""""
+          // val extractCommand = s"""tar -xzf \"$archiveLocation\" --directory \"$binaryDir\""""
           logger.info(s"Extracting archive with command: $cmds")
           cmds.!!
         } else {
@@ -147,6 +154,6 @@ TaskKeys.downloadBitcoind := {
     }
   }
 
-  //timeout if we cannot download in 5 minutes
+  // timeout if we cannot download in 5 minutes
   Await.result(downloads, 2.minutes)
 }
