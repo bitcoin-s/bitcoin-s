@@ -11,7 +11,7 @@ object Deps {
 
     val dropwizardMetricsV = "4.2.40" // https://github.com/dropwizard/metrics
 
-    val logback = "1.6.8" // https://github.com/qos-ch/logback
+    val logback = "1.6.10" // https://github.com/qos-ch/logback
     val log4jV = "1.2.17"
 
     val logkitV = "20020529"
@@ -127,14 +127,20 @@ object Deps {
   object Compile {
 
     val bouncycastle =
-      ("org.bouncycastle" % "bcprov-jdk18on" % V.bouncyCastle).withSources().withJavadoc()
+      ("org.bouncycastle" % "bcprov-jdk18on" % V.bouncyCastle)
+        .withSources()
+        .withJavadoc()
 
     val scodec =
       Def.setting(
-        ("org.scodec" %%% "scodec-bits" % V.scodecV).withSources().withJavadoc())
+        ("org.scodec" %%% "scodec-bits" % V.scodecV)
+          .withSources()
+          .withJavadoc())
 
     val slf4j =
-      ("org.slf4j" % "slf4j-api" % V.slf4j % "provided").withSources().withJavadoc()
+      ("org.slf4j" % "slf4j-api" % V.slf4j % "provided")
+        .withSources()
+        .withJavadoc()
 
     val zeromq =
       ("org.zeromq" % "jeromq" % V.zeromq).withSources().withJavadoc()
@@ -149,22 +155,34 @@ object Deps {
       ("org.apache.pekko" %% "pekko-http2-support" % V.akkav).withSources().withJavadoc()*/
 
     val akkaStream =
-      ("org.apache.pekko" %% "pekko-stream" % V.akkaStreamv).withSources().withJavadoc()
+      ("org.apache.pekko" %% "pekko-stream" % V.akkaStreamv)
+        .withSources()
+        .withJavadoc()
 
     val akkaDiscovery =
-      ("org.apache.pekko" %% "pekko-discovery" % V.akkaStreamv).withSources().withJavadoc()
+      ("org.apache.pekko" %% "pekko-discovery" % V.akkaStreamv)
+        .withSources()
+        .withJavadoc()
 
     val akkaActor =
-      ("org.apache.pekko" %% "pekko-actor" % V.akkaStreamv).withSources().withJavadoc()
+      ("org.apache.pekko" %% "pekko-actor" % V.akkaStreamv)
+        .withSources()
+        .withJavadoc()
 
     val akkaSlf4j =
-      ("org.apache.pekko" %% "pekko-slf4j" % V.akkaStreamv).withSources().withJavadoc()
+      ("org.apache.pekko" %% "pekko-slf4j" % V.akkaStreamv)
+        .withSources()
+        .withJavadoc()
 
     val akkaTestkit =
-      ("org.apache.pekko" %% "pekko-testkit" % V.akkaActorV).withSources().withJavadoc()
+      ("org.apache.pekko" %% "pekko-testkit" % V.akkaActorV)
+        .withSources()
+        .withJavadoc()
 
     val pekkoGrpc =
-      ("org.apache.pekko" %% "pekko-grpc-runtime" % V.pekkoGrpcV).withSources().withJavadoc()
+      ("org.apache.pekko" %% "pekko-grpc-runtime" % V.pekkoGrpcV)
+        .withSources()
+        .withJavadoc()
 
     // https://mvnrepository.com/artifact/org.apache.ant/ant/
     val ant = "org.apache.ant" % "ant" % V.antV
@@ -249,10 +267,14 @@ object Deps {
       ("org.playframework" %% "play-json" % V.playv).withSources().withJavadoc()
 
     val typesafeConfig =
-      ("com.typesafe" % "config" % V.typesafeConfigV).withSources().withJavadoc()
+      ("com.typesafe" % "config" % V.typesafeConfigV)
+        .withSources()
+        .withJavadoc()
 
     val logback =
-      ("ch.qos.logback" % "logback-classic" % V.logback).withSources().withJavadoc()
+      ("ch.qos.logback" % "logback-classic" % V.logback)
+        .withSources()
+        .withJavadoc()
 
     val log4j =
       "log4j" % "log4j" % V.log4jV // https://github.com/apache/commons-logging/blob/0d4f2604ada038fd95e714d504d2278f1bd5814a/pom.xml#L486
@@ -266,7 +288,9 @@ object Deps {
 
     // for loading secp256k1 natively
     val nativeLoader =
-      ("org.scijava" % "native-lib-loader" % V.nativeLoaderV).withSources().withJavadoc()
+      ("org.scijava" % "native-lib-loader" % V.nativeLoaderV)
+        .withSources()
+        .withJavadoc()
 
     // node deps
     val slick =
@@ -303,31 +327,45 @@ object Deps {
 
     val scalacheck =
       Def.setting(
-        ("org.scalacheck" %%% "scalacheck" % V.scalacheck).withSources().withJavadoc())
+        ("org.scalacheck" %%% "scalacheck" % V.scalacheck)
+          .withSources()
+          .withJavadoc())
 
     val scalaJsStubs =
       "org.scala-js" %% "scalajs-stubs" % V.scalaJsStubsV % "provided"
 
     val scalaJsTime =
       Def.setting(
-        ("io.github.cquiroz" %%% "scala-java-time" % V.scalaJsTimeV).withSources().withJavadoc())
+        ("io.github.cquiroz" %%% "scala-java-time" % V.scalaJsTimeV)
+          .withSources()
+          .withJavadoc())
 
     val scalaTest =
       Def.setting(
-        ("org.scalatest" %%% "scalatest" % V.scalaTest).withSources().withJavadoc())
+        ("org.scalatest" %%% "scalatest" % V.scalaTest)
+          .withSources()
+          .withJavadoc())
 
     val scalaTestPlus = Def.setting(
-      ("org.scalatestplus" %%% "scalacheck-1-19" % V.scalaTestPlus).withSources().withJavadoc())
+      ("org.scalatestplus" %%% "scalacheck-1-19" % V.scalaTestPlus)
+        .withSources()
+        .withJavadoc())
 
     // GitHub: https://github.com/testcontainers/testcontainers-java
     val testcontainersCore =
-      ("org.testcontainers" % "testcontainers" % V.testcontainersV).withSources().withJavadoc()
+      ("org.testcontainers" % "testcontainers" % V.testcontainersV)
+        .withSources()
+        .withJavadoc()
     // GitHub: https://github.com/testcontainers/testcontainers-java/tree/master/modules/postgresql
     val testcontainersPostgres =
-      ("org.testcontainers" % "testcontainers-postgresql" % V.testcontainersV).withSources().withJavadoc()
+      ("org.testcontainers" % "testcontainers-postgresql" % V.testcontainersV)
+        .withSources()
+        .withJavadoc()
 
     val dropwizardMetricsCore =
-      ("io.dropwizard.metrics" % "metrics-core" % V.dropwizardMetricsV).withSources().withJavadoc()
+      ("io.dropwizard.metrics" % "metrics-core" % V.dropwizardMetricsV)
+        .withSources()
+        .withJavadoc()
 
     val dropwizardMetricsHealthChecks =
       "io.dropwizard.metrics" % "metrics-healthchecks" % V.dropwizardMetricsV
@@ -339,46 +377,68 @@ object Deps {
       "io.dropwizard.metrics5" % "metrics-core" % V.dropWizardMetrics5V
     val monixExecution =
       Def.setting(
-        ("io.monix" %%% "monix-execution" % V.monixV).withSources().withJavadoc())
+        ("io.monix" %%% "monix-execution" % V.monixV)
+          .withSources()
+          .withJavadoc())
   }
 
   object Test {
 
     val junitInterface =
-      ("com.github.sbt" % "junit-interface" % V.junitV % "test").withSources().withJavadoc()
+      ("com.github.sbt" % "junit-interface" % V.junitV % "test")
+        .withSources()
+        .withJavadoc()
     val logback = Compile.logback % "test"
 
     val scalacheck = Def.setting(
-      ("org.scalacheck" %%% "scalacheck" % V.scalacheck % "test").withSources().withJavadoc())
+      ("org.scalacheck" %%% "scalacheck" % V.scalacheck % "test")
+        .withSources()
+        .withJavadoc())
 
     val scalaTest = Def.setting(
-      ("org.scalatest" %%% "scalatest" % V.scalaTest % "test").withSources().withJavadoc())
+      ("org.scalatest" %%% "scalatest" % V.scalaTest % "test")
+        .withSources()
+        .withJavadoc())
     val scalaMock = "org.scalamock" %% "scalamock-scalatest" % V.scalamockV
 
     val spray =
-      ("io.spray" %% "spray-json" % V.spray % "test").withSources().withJavadoc()
+      ("io.spray" %% "spray-json" % V.spray % "test")
+        .withSources()
+        .withJavadoc()
 
     val akkaHttpTestkit =
-      ("org.apache.pekko" %% "pekko-http-testkit" % V.akkav % "test").withSources().withJavadoc()
+      ("org.apache.pekko" %% "pekko-http-testkit" % V.akkav % "test")
+        .withSources()
+        .withJavadoc()
 
     val akkaStream =
-      ("org.apache.pekko" %% "pekko-stream-testkit" % V.akkaStreamv % "test").withSources().withJavadoc()
+      ("org.apache.pekko" %% "pekko-stream-testkit" % V.akkaStreamv % "test")
+        .withSources()
+        .withJavadoc()
     val playJson = Compile.playJson % "test"
 
     val scalameter =
-      ("com.storm-enroute" %% "scalameter" % V.scalameterV % "test").withSources().withJavadoc()
+      ("com.storm-enroute" %% "scalameter" % V.scalameterV % "test")
+        .withSources()
+        .withJavadoc()
 
     val scalaCollectionCompat =
       "org.scala-lang.modules" %% "scala-collection-compat" % V.scalaCollectionCompatV
 
     // Testcontainers (Java Testcontainers) - provides Docker-backed Postgres for CI runners
     val testcontainersCore =
-      ("org.testcontainers" % "testcontainers" % V.testcontainersV % "test").withSources().withJavadoc()
+      ("org.testcontainers" % "testcontainers" % V.testcontainersV % "test")
+        .withSources()
+        .withJavadoc()
     // GitHub: https://github.com/testcontainers/testcontainers-java/tree/master/modules/postgresql
     val testcontainersPostgres =
-      ("org.testcontainers" % "testcontainers-postgresql" % V.testcontainersV % "test").withSources().withJavadoc()
+      ("org.testcontainers" % "testcontainers-postgresql" % V.testcontainersV % "test")
+        .withSources()
+        .withJavadoc()
     val akkaTestkit =
-      ("org.apache.pekko" %% "pekko-testkit" % V.akkaActorV).withSources().withJavadoc()
+      ("org.apache.pekko" %% "pekko-testkit" % V.akkaActorV)
+        .withSources()
+        .withJavadoc()
   }
 
   def asyncUtils = Def.setting {
