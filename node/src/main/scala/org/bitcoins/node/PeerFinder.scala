@@ -442,7 +442,7 @@ case class PeerFinder(
       Some(())
     } else {
       logger.warn(
-        s"Previous connection scheduler is still running or PeerFinder not started, skipping this run, it will run again in ${nodeAppConfig.tryNextPeersInterval}"
+        s"Skipping this search for peers to connect to, the previous search is still running or PeerFinder is not started. The health check searches again every ${nodeAppConfig.healthCheckInterval.toCoarsest} while we have fewer than ${nodeAppConfig.maxConnectedPeers} compact filter peers"
       )
       None
     }
