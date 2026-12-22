@@ -151,6 +151,14 @@ case class NodeAppConfig(baseDatadir: Path, configOverrides: Vector[Config])(
     } else 12.hour
   }
 
+  /** how long we wait for a TCP connection to a peer to be established */
+  lazy val connectTimeout: FiniteDuration = {
+    if (config.hasPath("bitcoin-s.node.connect-timeout")) {
+      val duration = config.getDuration("bitcoin-s.node.connect-timeout")
+      TimeUtil.durationToFiniteDuration(duration)
+    } else 5.seconds
+  }
+
   /** timeout to wait for response the messages extend
     * [[org.bitcoins.core.p2p.ExpectsResponse]]
     */
