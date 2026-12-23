@@ -167,6 +167,9 @@ bitcoin-s {
         
         # the delay until we start attempting to connect to peers
         try-peers-start-delay = 1 second
+
+        # how long we wait for a TCP connection to a peer to be established
+        connect-timeout = 5 seconds
         
         # wait time for queries like getheaders etc before switching to another
         query-wait-time = 120s

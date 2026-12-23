@@ -70,7 +70,10 @@ case class PeerConnection(
       .outgoingConnection(
         remoteAddress = socket,
         halfClose = false,
-        options = options
+        options = options,
+        // without this a peer that never answers holds the connection attempt
+        // open until the OS gives up, about 2 minutes on Linux
+        connectTimeout = nodeAppConfig.connectTimeout
       )
     base
   }

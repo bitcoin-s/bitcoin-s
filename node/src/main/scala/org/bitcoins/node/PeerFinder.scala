@@ -79,7 +79,8 @@ case class PeerFinder(
             val addresses = source
               .getLines()
               .toVector
-              .filter(nodeAppConfig.torConf.enabled || !_.contains(".onion"))
+              .filter(PeerFinder
+                .isReachable(_, torEnabled = nodeAppConfig.torConf.enabled))
             val peers = BitcoinSNodeUtil.stringsToPeers(addresses)
             Random.shuffle(peers)
         } match {
@@ -442,7 +443,7 @@ case class PeerFinder(
       Some(())
     } else {
       logger.warn(
-        s"Previous connection scheduler is still running or PeerFinder not started, skipping this run, it will run again in ${nodeAppConfig.tryNextPeersInterval}"
+        s"Skipping this search for peers to connect to, the previous search is still running or PeerFinder is not started. The health check searches again every ${nodeAppConfig.healthCheckInterval.toCoarsest} while we have fewer than ${nodeAppConfig.maxConnectedPeers} compact filter peers"
       )
       None
     }
@@ -450,6 +451,21 @@ case class PeerFinder(
 
   override def toString: String = {
     s"PeerFinder(paramPeers=$paramPeers)"
+  }
+}
+
+object PeerFinder {
+
+  /** Whether we can connect to `address`, a line of `hardcoded-peers.txt`. We
+    * can't reach I2P or CJDNS (fc00::/8) peers, and onion peers only over Tor.
+    */
+  def isReachable(address: String, torEnabled: Boolean): Boolean = {
+    val host = address.split('#').head.trim.toLowerCase
+    if (host.isEmpty) false
+    else if (host.contains(".i2p")) false
+    else if (host.startsWith("[fc")) false
+    else if (host.contains(".onion")) torEnabled
+    else true
   }
 }
 
