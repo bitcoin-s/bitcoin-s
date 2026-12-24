@@ -206,7 +206,7 @@ class DataMessageHandlerTest extends NodeTestWithCachedBitcoindNewest {
         initNode = initNode,
         queryWaitTime = queryWaitTime
       )
-      for {
+      val resultF = for {
         node <- nodeF
         peerManager = node.peerManager
         _ <- bitcoind.generate(1)
@@ -245,7 +245,15 @@ class DataMessageHandlerTest extends NodeTestWithCachedBitcoindNewest {
         // the second header even though our NodeState is FilterHeaderSync
         // this is because the getcfheaders timed out
         peerData = peerManager.getPeerData(peer).get
-        _ <- NodeTestUtil.disconnectNode(bitcoind, node)
+        // turn off bitcoind's networking rather than just disconnecting us,
+        // otherwise our node reconnects and syncs the 2 blocks itself
+        _ <- bitcoind.setNetworkActive(false)
+        _ <- NodeTestUtil.awaitConnectionCount(
+          node = node,
+          expectedConnectionCount = 0,
+          interval = 1.second,
+          maxTries = 30
+        )
         initBlockCount <- chainApi.getBlockCount()
         hashes <- bitcoind.generate(2)
         blockHeader0 <- bitcoind.getBlockHeaderRaw(hashes.head)
@@ -268,6 +276,9 @@ class DataMessageHandlerTest extends NodeTestWithCachedBitcoindNewest {
         // should still be FilterHeaderSync state
         assert(newDmh1.state.isInstanceOf[FilterHeaderSync])
       }
+      // bitcoind is shared with the other tests
+      resultF.transformWith(result =>
+        bitcoind.setNetworkActive(true).transform(_ => result))
   }
 
   it must "reset sentQuery when processing a header message" in {
