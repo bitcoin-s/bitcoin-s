@@ -19,7 +19,7 @@ import org.bitcoins.node.util.BitcoinSNodeUtil
 
 import java.net.{InetAddress, UnknownHostException}
 import java.time.Instant
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
 import scala.collection.mutable
 import scala.concurrent.duration.{DurationInt, FiniteDuration}
 import scala.concurrent.{ExecutionContext, Future}
@@ -161,6 +161,18 @@ case class PeerFinder(
 
   private var peerConnectionCancellableOpt: Option[Cancellable] = None
 
+  /** How many searches in a row we retried because they connected to nobody.
+    * Reset when a search connects to a peer.
+    */
+  private val failedSearchRetryCount: AtomicInteger = new AtomicInteger(0)
+
+  /** The most searches we retry in a row before leaving it to the health check,
+    * so we don't loop while the network is down.
+    */
+  private val maxFailedSearchRetries: Int = 8
+
+  private val failedSearchRetryDelay: FiniteDuration = 1.second
+
   private def peerConnectionScheduler(): Cancellable = {
     system.scheduler.scheduleWithFixedDelay(
       initialDelay = initialDelay,
@@ -180,6 +192,7 @@ case class PeerFinder(
       )
       val start = System.currentTimeMillis()
       isStarted.set(true)
+      failedSearchRetryCount.set(0)
       val peersToTry = (paramPeers ++ getPeersFromConfig).distinct
       val candidates = peersToTry.map(PeerCandidate(_, isPersistent = true))
       // higher priority for param peers
@@ -411,16 +424,16 @@ case class PeerFinder(
           .filterNot(p => excludePeers.exists(_ == p.peer))
         peers
       }
-      val peersF = {
+      // whether we opened a connection to each peer we tried
+      val connectedF: Future[Vector[Boolean]] = {
         for {
           peers <- peersToTryF
           _ = logger.debug(s"Trying next set of peers ${peers.map(_.peer)}")
-          _ <- {
-            Future.traverse(peers) { p =>
+          connected <- {
+            Future.traverse(peers.toVector) { p =>
               // check if we already have an active connection
-              val isDisconnectedF = peerManagerApi.isDisconnected(p.peer)
-              for {
-                isDisconnected <- isDisconnectedF
+              val triedF = for {
+                isDisconnected <- peerManagerApi.isDisconnected(p.peer)
                 _ <- {
                   if (isDisconnected) {
                     tryPeer(peer = p.peer, isPersistent = p.isPersistent)
@@ -430,15 +443,22 @@ case class PeerFinder(
                   }
                 }
               } yield ()
+              triedF.transform(tried => Success(tried.isSuccess))
             }
           }
-        } yield ()
+        } yield connected
       }
-      peersF.onComplete {
-        case Success(_) =>
+      connectedF.onComplete {
+        case Success(connected) =>
           isConnectionSchedulerRunning.set(false)
-        case Failure(_) =>
+          if (connected.contains(true)) {
+            failedSearchRetryCount.set(0)
+          } else if (connected.nonEmpty) {
+            retryFailedSearch(triedCount = connected.size)
+          }
+        case Failure(err) =>
           isConnectionSchedulerRunning.set(false)
+          logger.error(s"Failed to search for peers to connect to", err)
       }
       Some(())
     } else {
@@ -446,6 +466,34 @@ case class PeerFinder(
         s"Skipping this search for peers to connect to, the previous search is still running or PeerFinder is not started. The health check searches again every ${nodeAppConfig.healthCheckInterval.toCoarsest} while we have fewer than ${nodeAppConfig.maxConnectedPeers} compact filter peers"
       )
       None
+    }
+  }
+
+  /** None of the peers in the last search connected. Most likely they are gone:
+    * the database keeps peers we saw years ago. Search again shortly instead of
+    * waiting for the next health check, as long as we still need peers.
+    */
+  private def retryFailedSearch(triedCount: Int): Unit = {
+    val needPeers =
+      peerManagerApi.peers.size < nodeAppConfig.maxConnectedPeers
+    if (isStarted.get() && needPeers) {
+      val retryCount = failedSearchRetryCount.incrementAndGet()
+      if (retryCount <= maxFailedSearchRetries) {
+        logger.info(
+          s"Could not connect to any of the $triedCount peers we tried, searching again in ${failedSearchRetryDelay.toCoarsest} (retry $retryCount of $maxFailedSearchRetries)"
+        )
+        system.scheduler.scheduleOnce(failedSearchRetryDelay) {
+          queryForPeerConnections(excludePeers = Set.empty)
+          ()
+        }
+        ()
+      } else {
+        logger.info(
+          s"Could not connect to any of the $triedCount peers we tried, the last $maxFailedSearchRetries searches failed. The health check searches again in ${nodeAppConfig.healthCheckInterval.toCoarsest}"
+        )
+      }
+    } else {
+      ()
     }
   }
 

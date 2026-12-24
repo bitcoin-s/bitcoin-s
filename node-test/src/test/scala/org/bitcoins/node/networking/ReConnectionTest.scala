@@ -2,6 +2,7 @@ package org.bitcoins.node.networking
 
 import com.typesafe.config.ConfigFactory
 import org.bitcoins.asyncutil.AsyncUtil
+import org.bitcoins.core.api.node.Peer
 import org.bitcoins.node.NeutrinoNode
 import org.bitcoins.server.BitcoinSAppConfig
 import org.bitcoins.testkit.BitcoinSTestAppConfig
@@ -12,6 +13,7 @@ import org.bitcoins.testkit.node.{
 }
 import org.scalatest.FutureOutcome
 
+import java.net.{InetSocketAddress, ServerSocket}
 import scala.concurrent.Future
 import scala.concurrent.duration.{DurationInt, FiniteDuration}
 
@@ -89,6 +91,43 @@ class ReConnectionTest extends NodeTestWithCachedBitcoindNewest {
         _ <- started.nodeAppConfig.stop()
       } yield {
         succeed
+      }
+  }
+
+  it must "search again right away when none of the peers it tried connect" in {
+    (nodeConnectedWithBitcoind: NeutrinoNodeConnectedWithBitcoind) =>
+      val initNode = nodeConnectedWithBitcoind.node
+      val bitcoind = nodeConnectedWithBitcoind.bitcoind
+      // ports nothing listens on, so connecting to them is refused
+      val unreachablePeers = 0.until(16).toVector.map { _ =>
+        val port = {
+          val socket = new ServerSocket(0)
+          try socket.getLocalPort
+          finally socket.close()
+        }
+        Peer(new InetSocketAddress("127.0.0.1", port), socks5ProxyParams = None)
+      }
+      for {
+        bitcoindPeer <- NodeTestUtil.getBitcoindPeer(bitcoind)
+        // peers pushed last are tried first, so each search tries 8
+        // unreachable peers before bitcoind's turn comes in the third search
+        node = NeutrinoNode(
+          walletCreationTimeOpt = initNode.walletCreationTimeOpt,
+          paramPeers = bitcoindPeer +: unreachablePeers
+        )(using initNode.nodeAppConfig, initNode.chainAppConfig, system)
+        started <- node.start()
+        // within 30 seconds, before the first health check at 1 minute
+        _ <- NodeTestUtil.awaitConnectionCount(
+          node = started,
+          expectedConnectionCount = 1,
+          interval = 1.second,
+          maxTries = 30
+        )
+        isConnected <- started.peerManager.isConnected(bitcoindPeer)
+        _ <- started.stop()
+        _ <- started.nodeAppConfig.stop()
+      } yield {
+        assert(isConnected)
       }
   }
 
