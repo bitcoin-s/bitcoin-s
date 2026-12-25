@@ -29,7 +29,7 @@ object Deps {
     val scalapb = "1.0.0"
     val akkav = "2.0.1"
     val playv = "3.0.6" // https://github.com/playframework/play-json/releases
-    val akkaStreamv = "2.0.0"
+    val akkaStreamv = "2.1.0"
     val pekkoGrpcV = "2.0.0"
     val jUnixSocketV = "2.11.1"
     val scodecV = "1.2.5"
