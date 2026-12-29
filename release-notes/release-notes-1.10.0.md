@@ -33,8 +33,8 @@ This release
   interpreter, sighash/taproot signature checking, merkle/consensus checks, PSBT parsing and BIP32 seeds
 - Upgrades to pekko 2.0 and pekko-grpc 2.0
 - Adds support for bitcoind v31 and removes support for v28
-- Makes the neutrino node faster to find peers: TCP connections time out after 5 seconds, and the hardcoded peer list
-  is refreshed from Bitcoin Core
+- Makes the neutrino node faster to find peers: TCP connections time out after 5 seconds, a search that finds no
+  peers is retried after 1 second, and the hardcoded peer list is refreshed from Bitcoin Core
 - Moves the website to Docusaurus 3 and redesigns it around the gRPC API and the libraries
 
 ## Running bitcoin-s
@@ -269,10 +269,12 @@ a16d18134da Bump lnd to v0.21.8-beta and eclair to v0.14.7 (#6620)
 This release makes the neutrino node faster to find peers. TCP connections to peers time out after 5 seconds
 (`bitcoin-s.node.connect-timeout`) instead of waiting for the OS, the hardcoded peer list is refreshed from Bitcoin
 Core's `contrib/seeds/nodes_main.txt`, and peers we can't reach (I2P, CJDNS, and onion without Tor) are skipped.
-Candidate peers no longer each build a `PeerConnection`.
+When a search for peers connects to none of the peers it tried, the node searches again after 1 second instead of
+waiting for the next health check a minute later. Candidate peers no longer each build a `PeerConnection`.
 
 Callback queues now wait for space instead of dropping elements.
 
+21be16a4f68 Search for peers again right away when a search connects to nobody (#6673)
 8d67e339b4b Time out peer connections after 5 seconds and refresh the hardcoded peer list (#6671)
 51bc6a54c4b Don't build a PeerConnection for every candidate peer (#6639)
 d73d75d34bb Wait for space in callback queues instead of dropping elements (#6640)
