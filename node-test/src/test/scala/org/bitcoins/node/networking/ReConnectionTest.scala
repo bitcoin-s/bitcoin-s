@@ -124,8 +124,8 @@ class ReConnectionTest extends NodeTestWithCachedBitcoindNewest {
           maxTries = 30
         )
         isConnected <- started.peerManager.isConnected(bitcoindPeer)
+        // the fixture owns nodeAppConfig and stops it after the test
         _ <- started.stop()
-        _ <- started.nodeAppConfig.stop()
       } yield {
         assert(isConnected)
       }
