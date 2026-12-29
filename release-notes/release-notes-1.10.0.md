@@ -10,6 +10,12 @@ This release is backwards incompatible with the 1.9.x series of bitcoin-s.
 - Support for bitcoind v28 was removed.
 - The Electron GUI release was removed.
 
+## Looking ahead to 2.x
+
+- bitcoin-s will move to Scala 3.
+- The JSON RPC server will be removed in favor of the gRPC API. If you use the JSON RPC or `bitcoin-s-cli`, we
+  recommend moving to gRPC and `bitcoin-s-cli-grpc`, both available in this release.
+
 See the individual module sections for more information on lower level updates to the codebase.
 
 Want to get started quickly? See our `docker-compose.yml`
