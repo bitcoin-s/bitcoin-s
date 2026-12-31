@@ -23,8 +23,7 @@ import org.bitcoins.core.protocol.transaction.{
 }
 import org.bitcoins.core.util.{BlockHashWithConfs, TimeUtil}
 import org.bitcoins.core.wallet.fee.FeeUnit
-import org.bitcoins.core.wallet.utxo.TxoState.*
-import org.bitcoins.core.wallet.utxo.{AddressTag, TxoState}
+import org.bitcoins.core.wallet.utxo.AddressTag
 import org.bitcoins.crypto.DoubleSha256DigestBE
 import org.bitcoins.db.SafeDatabase
 import org.bitcoins.wallet.*
@@ -460,7 +459,10 @@ case class TransactionProcessing(
         else DBIOAction.unit
       }
       toBeUpdated = outputsBeingSpent.flatMap(
-        markAsSpent(_, transaction.txIdBE)
+        TxoStateMachine.transition(
+          _,
+          TxoStateMachine.TxoEvent.Spent(transaction.txIdBE),
+          walletConfig.requiredConfirmations)
       )
       m = Map(blockHashWithConfs -> toBeUpdated)
       processed <- utxoHandling.updateUtxoSpentConfirmedStates(m)
@@ -552,60 +554,6 @@ case class TransactionProcessing(
 
     action
 
-  }
-
-  /** If the given UTXO is marked as unspent and returns it so it can be updated
-    * Otherwise returns None.
-    *
-    * If the utxo is transitioning into an invalid state it throws ane
-    * exception.
-    */
-  private def markAsSpent(
-      out: SpendingInfoDb,
-      spendingTxId: DoubleSha256DigestBE
-  ): Option[SpendingInfoDb] = {
-    out.state match {
-      case ConfirmedReceived | PendingConfirmationsReceived |
-          BroadcastReceived =>
-        val updated =
-          out
-            .copyWithSpendingTxId(spendingTxId)
-            .copyWithState(state = BroadcastSpent)
-        logger.debug(
-          s"Marked utxo=${updated.toHumanReadableString} as state=${updated.state}"
-        )
-        Some(updated)
-      case TxoState.Reserved =>
-        val updated =
-          out
-            .copyWithSpendingTxId(spendingTxId)
-            .copyWithState(state = BroadcastSpent)
-        Some(updated)
-      case TxoState.BroadcastSpent =>
-        if (!out.spendingTxIdOpt.contains(spendingTxId)) {
-          logger.warn(
-            s"Updating the spendingTxId of a transaction that is already spent, " +
-              s"old state=${TxoState.BroadcastSpent} old spendingTxId=${out.spendingTxIdOpt
-                  .map(_.hex)} new spendingTxId=${spendingTxId.hex}"
-          )
-        }
-        val updated =
-          out.copyWithSpendingTxId(spendingTxId)
-        Some(updated)
-      case TxoState.ImmatureCoinbase =>
-        throw new RuntimeException(
-          s"Attempting to spend an ImmatureCoinbase ${out.outPoint.hex}, this should not be possible until it is confirmed."
-        )
-      case TxoState.ConfirmedSpent | TxoState.PendingConfirmationsSpent =>
-        if (!out.spendingTxIdOpt.contains(spendingTxId)) {
-          throw new RuntimeException(
-            s"Attempted to mark an already spent utxo ${out.outPoint.hex} with a new spending tx ${spendingTxId.hex}"
-          )
-        } else {
-          // do not want to update again
-          None
-        }
-    }
   }
 
   /** Processes an incoming transaction that already exists in our wallet. If

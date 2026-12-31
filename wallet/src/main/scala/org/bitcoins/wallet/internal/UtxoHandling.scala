@@ -6,7 +6,6 @@ import org.bitcoins.commons.util.BitcoinSLogger
 import org.bitcoins.core.api.chain.ChainQueryApi
 import org.bitcoins.core.api.wallet.UtxoHandlingApi
 import org.bitcoins.core.api.wallet.db.*
-import org.bitcoins.core.consensus.Consensus
 import org.bitcoins.core.currency.{CurrencyUnit, CurrencyUnits}
 import org.bitcoins.core.hd.HDAccount
 import org.bitcoins.core.number.UInt32
@@ -159,7 +158,8 @@ case class UtxoHandling(
   ): DBIOAction[Vector[SpendingInfoDb],
                 NoStream,
                 Effect.Read & Effect.Write] = {
-    updateUtxoStates(relevantBlocks, UtxoHandling.updateSpentTxoWithConfs)
+    updateUtxoStates(relevantBlocks,
+                     TxoStateMachine.TxoEvent.SpendConfirmations(_))
   }
 
   private[wallet] def updateUtxoReceiveConfirmedStates(
@@ -167,7 +167,8 @@ case class UtxoHandling(
   ): DBIOAction[Vector[SpendingInfoDb],
                 NoStream,
                 Effect.Read & Effect.Write] = {
-    updateUtxoStates(relevantBlocks, UtxoHandling.updateReceivedTxoWithConfs)
+    updateUtxoStates(relevantBlocks,
+                     TxoStateMachine.TxoEvent.ReceiveConfirmations(_))
   }
 
   /** Returns a map of the SpendingInfoDbs with their relevant block. If the
@@ -213,13 +214,12 @@ case class UtxoHandling(
     * many confirmations they have received
     * @param spendingInfoDbs
     *   the utxos we need to update
-    * @param fn
-    *   the function used to transition the [[TxoState]] given a utxo and number
-    *   of confirmations
+    * @param confsEvent
+    *   the [[TxoStateMachine.TxoEvent]] for a number of confirmations
     */
   private def updateUtxoStates(
       txsByBlock: Map[Option[BlockHashWithConfs], Vector[SpendingInfoDb]],
-      fn: (SpendingInfoDb, Int, Int) => SpendingInfoDb
+      confsEvent: Int => TxoStateMachine.TxoEvent
   ): DBIOAction[Vector[SpendingInfoDb],
                 NoStream,
                 Effect.Read & Effect.Write] = {
@@ -232,7 +232,10 @@ case class UtxoHandling(
             )
             Vector.empty
           case Some(confs) =>
-            txos.map(fn(_, confs, walletConfig.requiredConfirmations))
+            txos.flatMap(
+              TxoStateMachine.transition(_,
+                                         confsEvent(confs),
+                                         walletConfig.requiredConfirmations))
         }
       case (None, txos) =>
         if (txos.nonEmpty) {
@@ -284,19 +287,11 @@ case class UtxoHandling(
       .flatMap(_.confirmationsOpt)
       .getOrElse(0)
 
-    val state: TxoState = {
-      if (
-        tx.inputs.head
-          .isInstanceOf[CoinbaseInput] && confs <= Consensus.coinbaseMaturity
-      ) {
-        TxoState.ImmatureCoinbase
-      } else {
-        UtxoHandling.getReceiveConfsState(
-          confs,
-          walletConfig.requiredConfirmations
-        )
-      }
-    }
+    val state: TxoState = TxoStateMachine.initialState(
+      isCoinbase = tx.inputs.head.isInstanceOf[CoinbaseInput],
+      confs = confs,
+      requiredConfirmations = walletConfig.requiredConfirmations
+    )
 
     val utxo: SpendingInfoDb =
       addressDb match {
@@ -342,8 +337,8 @@ case class UtxoHandling(
     for {
       written <- spendingInfoDAO.createUnlessAction(utxo) {
         (foundUtxo, utxoToCreate) =>
-          foundUtxo.state.isInstanceOf[SpentState] && utxoToCreate.state
-            .isInstanceOf[ReceivedState]
+          TxoStateMachine.keepExisting(existing = foundUtxo.state,
+                                       found = utxoToCreate.state)
       }
     } yield {
       val writtenOut = written.outPoint
@@ -373,7 +368,10 @@ case class UtxoHandling(
   ] = {
     val outPoints = utxos.map(_.outPoint)
     logger.info(s"Reserving utxos=$outPoints")
-    val updated = utxos.map(_.copyWithState(TxoState.Reserved))
+    val updated = utxos.flatMap(
+      TxoStateMachine.transition(_,
+                                 TxoStateMachine.TxoEvent.Reserve,
+                                 walletConfig.requiredConfirmations))
     spendingInfoDAO.markAsReservedAction(updated).map { utxos =>
       val callbackF = walletCallbacks.executeOnReservedUtxos(utxos)
       (utxos, callbackF)
@@ -405,8 +403,10 @@ case class UtxoHandling(
         Future.failed(exn)
       } else {
         // unmark all utxos are reserved
-        val updatedUtxos = utxos
-          .map(_.copyWithState(TxoState.PendingConfirmationsReceived))
+        val updatedUtxos = utxos.flatMap(
+          TxoStateMachine.transition(_,
+                                     TxoStateMachine.TxoEvent.Unreserve,
+                                     walletConfig.requiredConfirmations))
         getDbsByRelevantBlock(updatedUtxos)
       }
     }
@@ -521,82 +521,5 @@ case class UtxoHandling(
     val action =
       spendingInfoDAO.getUnconfirmedBalanceAction(accountOpt = Some(account))
     safeDatabase.run(action)
-  }
-}
-
-object UtxoHandling {
-
-  /** Updates the SpendingInfoDb to the correct state based on the number of
-    * confirmations it has received
-    */
-  def updateReceivedTxoWithConfs(
-      txo: SpendingInfoDb,
-      confs: Int,
-      requiredConfirmations: Int
-  ): SpendingInfoDb = {
-    txo.state match {
-      case TxoState.ImmatureCoinbase =>
-        if (confs > Consensus.coinbaseMaturity) {
-          if (confs >= requiredConfirmations)
-            txo.copyWithState(TxoState.ConfirmedReceived)
-          else
-            txo.copyWithState(TxoState.PendingConfirmationsReceived)
-        } else txo
-      case TxoState.PendingConfirmationsReceived | BroadcastReceived |
-          TxoState.ConfirmedReceived =>
-        val state = getReceiveConfsState(confs, requiredConfirmations)
-        txo.copyWithState(state)
-      case TxoState.Reserved =>
-        // do nothing if we have reserved the utxo
-        txo
-      case state: SpentState =>
-        sys.error(s"Cannot update spendingInfoDb in spent state=$state")
-
-    }
-  }
-
-  /** Given a number of confirmations and the required confirmations for the
-    * wallet this method returns the appropriate [[ReceivedState]] for the
-    * number of confirmations
-    */
-  def getReceiveConfsState(
-      confs: Int,
-      requireConfirmations: Int
-  ): ReceivedState = {
-    if (confs < 0) {
-      sys.error(
-        s"Cannot have negative confirmations, got=$confs. Did the block get reorged or exist?"
-      )
-    } else if (confs == 0) {
-      TxoState.BroadcastReceived
-    } else if (confs >= requireConfirmations) {
-      TxoState.ConfirmedReceived
-    } else {
-      TxoState.PendingConfirmationsReceived
-    }
-  }
-
-  def updateSpentTxoWithConfs(
-      txo: SpendingInfoDb,
-      confs: Int,
-      requiredConfirmations: Int
-  ): SpendingInfoDb = {
-    txo.state match {
-      case TxoState.ImmatureCoinbase =>
-        sys.error(
-          s"Cannot update txo with received state=${TxoState.ImmatureCoinbase}"
-        )
-      case TxoState.Reserved | TxoState.PendingConfirmationsSpent |
-          TxoState.ConfirmedSpent | TxoState.BroadcastSpent |
-          TxoState.PendingConfirmationsReceived | TxoState.BroadcastReceived |
-          TxoState.ConfirmedReceived =>
-        if (confs >= requiredConfirmations) {
-          txo.copyWithState(TxoState.ConfirmedSpent)
-        } else if (confs == 0) {
-          txo.copyWithState(TxoState.BroadcastSpent)
-        } else {
-          txo.copyWithState(TxoState.PendingConfirmationsSpent)
-        }
-    }
   }
 }

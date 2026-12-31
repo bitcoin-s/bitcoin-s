@@ -10,6 +10,7 @@ import org.bitcoins.core.wallet.utxo.*
 import org.bitcoins.crypto.DoubleSha256DigestBE
 import org.bitcoins.db.CRUDAutoInc
 import org.bitcoins.wallet.config.*
+import org.bitcoins.wallet.internal.TxoStateMachine
 import slick.ast.{TableExpansion, TableNode}
 
 import java.sql.{PreparedStatement, SQLException}
@@ -701,8 +702,8 @@ case class SpendingInfoDAO()(implicit
     table
       .filter(_.outPoint.inSet(outPoints))
       .filter(
-        _.state.inSet(TxoState.receivedStates)
-      ) // must be available to reserve
+        _.state.inSet(TxoStateMachine.reservableStates)
+      ) // must be available to reserve, checked here so it is atomic
       .map(_.state)
       .update(TxoState.Reserved)
       .flatMap { count =>
