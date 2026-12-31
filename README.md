@@ -56,9 +56,6 @@ The gRPC API listens on `127.0.0.1:10000` over TLS, using a certificate the serv
 ([`app/grpc-api/src/main/protobuf`](app/grpc-api/src/main/protobuf)), so you can generate a
 client in any language.
 
-> `bitcoin-s-cli-grpc` ships in releases after 1.9.12. Until then, build it from source with
-> `sbt cliGrpc/stage`; it ends up in `app/cli-grpc/target/universal/stage/bin`.
-
 See the [Quickstart](https://bitcoin-s.org/docs/quickstart) for the details, and the
 [gRPC API](https://bitcoin-s.org/docs/applications/grpc) for every service.
 
@@ -72,7 +69,7 @@ for every release and every merge to master.
 Every module is published to Maven Central under `org.bitcoin-s`, for Scala 2.13:
 
 ```scala
-libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-core" % "1.9.12"
+libraryDependencies += "org.bitcoin-s" %% "bitcoin-s-core" % "1.10.0"
 ```
 
 | Module | What it gives you |
