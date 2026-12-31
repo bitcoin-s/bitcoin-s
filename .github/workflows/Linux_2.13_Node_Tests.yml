@@ -35,4 +35,4 @@ jobs:
           path: ${{ runner.os == 'macOS' && '~/Library/Application Support/bitcoin-s/binaries' || '~/.bitcoin-s/binaries' }}
           key: ${{ runner.os }}-binaries-linux-node-${{ hashFiles('bitcoind-rpc/bitcoind-rpc.sbt', 'eclair-rpc/eclair-rpc.sbt', 'lnd-rpc/lnd-rpc.sbt', 'clightning-rpc/clightning-rpc.sbt') }}
       - name: run tests
-        run: sbt cryptoTestJS/test coreJS/test 'set scalaJSStage in Global := FullOptStage' cryptoTestJS/test coreJS/test asyncUtilsTestJS/test coverage nodeTest/test node/coverageReport node/coverageAggregate node/coveralls dlcNodeTest/test
+        run: sbt cryptoTestJS/test coreTestJS/test 'set scalaJSStage in Global := FullOptStage' cryptoTestJS/test coreJS/test asyncUtilsTestJS/test coverage nodeTest/test node/coverageReport node/coverageAggregate node/coveralls dlcNodeTest/test
