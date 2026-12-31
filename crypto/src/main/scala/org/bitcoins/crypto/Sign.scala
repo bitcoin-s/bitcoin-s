@@ -298,7 +298,7 @@ object Sign {
       case x: PublicKey =>
         sys.error(s"Unsupported PublicKey type for dummySign, got=$x")
     }
-    constant(ECDigitalSignature.dummyLowR,
+    constant(ECDigitalSignature.dummyForCryptoContext,
              ecPubKey,
              SchnorrDigitalSignature.dummy)
   }

@@ -143,6 +143,37 @@ object ECDigitalSignature extends Factory[ECDigitalSignature] {
     }
   }
 
+  /** The size of the largest signature with a low S, which every signature we
+    * make has: a high R takes 33 bytes (a leading zero byte keeps it positive)
+    * and S takes 32
+    */
+  val HIGH_R_SIZE: Byte = 71
+
+  /** The point of this object is to help with fee estimation when signatures
+    * can have a high R, see [[dummyForCryptoContext]]
+    */
+  val dummyHighR: ECDigitalSignature = {
+    val bytes: ByteVector = ByteVector(Array.fill(HIGH_R_SIZE)(0.toByte))
+    new ECDigitalSignature(bytes) {
+      override def r: BigInt = empty.r
+      override def s: BigInt = r
+    }
+  }
+
+  /** The dummy signature to estimate the size of the signatures this runtime
+    * makes. [[Sign.signLowR]] grinds for a low R with libsecp256k1 and
+    * BouncyCastle, so those get [[dummyLowR]]. bcrypto (Scala.js) can't sign
+    * with extra entropy, so its signatures can have a high R and need
+    * [[dummyHighR]].
+    */
+  def dummyForCryptoContext: ECDigitalSignature = {
+    CryptoUtil.cryptoContext match {
+      case CryptoContext.LibSecp256k1 | CryptoContext.BouncyCastle =>
+        dummyLowR
+      case CryptoContext.BCrypto => dummyHighR
+    }
+  }
+
   override def fromBytes(bytes: ByteVector): ECDigitalSignature = {
     // this represents the empty signature
     if (bytes.size == 1 && bytes.head == 0x0) empty
@@ -152,6 +183,8 @@ object ECDigitalSignature extends Factory[ECDigitalSignature] {
       dummy
     else if (bytes == dummyLowR.bytes)
       dummyLowR
+    else if (bytes == dummyHighR.bytes)
+      dummyHighR
     else {
       // make sure the signature follows BIP62's low-s value
       // https://github.com/bitcoin/bips/blob/master/bip-0062.mediawiki#Low_S_values_in_signatures

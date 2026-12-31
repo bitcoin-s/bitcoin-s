@@ -375,8 +375,8 @@ class RawTxSignerTest extends BitcoinSUnitTest {
           RawTxSigner.emptyInvariant
         )
 
-        val dummyLowRHashType =
-          ECDigitalSignature.dummyLowR.appendHashType(hashType)
+        val dummySigHashType =
+          ECDigitalSignature.dummyForCryptoContext.appendHashType(hashType)
         // Can't use BitcoinScriptUtil.verifyScript because it will pass for things
         // with EmptyScriptPubKeys or Multisig with 0 required sigs
         tx match {
@@ -386,7 +386,7 @@ class RawTxSignerTest extends BitcoinSUnitTest {
             assert(
               btx.inputs.forall(
                 _.scriptSignature.signatures.forall(
-                  _ == dummyLowRHashType
+                  _ == dummySigHashType
                 )
               ),
               s"btx.inputs.scriptSigs=${btx.inputs.map(_.scriptSignature)}"
@@ -395,9 +395,9 @@ class RawTxSignerTest extends BitcoinSUnitTest {
             assert(
               wtx.witness.witnesses.forall {
                 case p2wsh: P2WSHWitnessV0 =>
-                  p2wsh.signatures.forall(_ == dummyLowRHashType)
+                  p2wsh.signatures.forall(_ == dummySigHashType)
                 case p2wpkh: P2WPKHWitnessV0 =>
-                  p2wpkh.signature == dummyLowRHashType
+                  p2wpkh.signature == dummySigHashType
                 case EmptyScriptWitness =>
                   true
 
