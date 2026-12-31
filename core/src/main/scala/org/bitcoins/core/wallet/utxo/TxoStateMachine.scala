@@ -1,9 +1,7 @@
-package org.bitcoins.wallet.internal
+package org.bitcoins.core.wallet.utxo
 
-import org.bitcoins.commons.util.BitcoinSLogger
 import org.bitcoins.core.api.wallet.db.SpendingInfoDb
 import org.bitcoins.core.consensus.Consensus
-import org.bitcoins.core.wallet.utxo.*
 import org.bitcoins.crypto.DoubleSha256DigestBE
 
 /** Every rule for how a utxo's [[TxoState]] changes, in one place.
@@ -15,7 +13,7 @@ import org.bitcoins.crypto.DoubleSha256DigestBE
   * A transition that should never happen throws, as the wallet did before these
   * rules were collected here.
   */
-object TxoStateMachine extends BitcoinSLogger {
+object TxoStateMachine {
 
   sealed trait TxoEvent
 
@@ -41,9 +39,9 @@ object TxoStateMachine extends BitcoinSLogger {
     case object Unreserve extends TxoEvent
   }
 
-  /** The states a utxo can be reserved from. [[SpendingInfoDAO]] checks this in
-    * the same SQL statement that reserves the utxos, so two callers can't
-    * reserve the same utxo.
+  /** The states a utxo can be reserved from. The wallet's SpendingInfoDAO
+    * checks this in the same SQL statement that reserves the utxos, so two
+    * callers can't reserve the same utxo.
     */
   val reservableStates: Set[TxoState] = TxoState.receivedStates
 
@@ -175,9 +173,6 @@ object TxoStateMachine extends BitcoinSLogger {
           txo
             .copyWithSpendingTxId(spendingTxId)
             .copyWithState(state = TxoState.BroadcastSpent)
-        logger.debug(
-          s"Marked utxo=${updated.toHumanReadableString} as state=${updated.state}"
-        )
         Some(updated)
       case TxoState.Reserved =>
         val updated =
@@ -186,13 +181,8 @@ object TxoStateMachine extends BitcoinSLogger {
             .copyWithState(state = TxoState.BroadcastSpent)
         Some(updated)
       case TxoState.BroadcastSpent =>
-        if (!txo.spendingTxIdOpt.contains(spendingTxId)) {
-          logger.warn(
-            s"Updating the spendingTxId of a transaction that is already spent, " +
-              s"old state=${TxoState.BroadcastSpent} old spendingTxId=${txo.spendingTxIdOpt
-                  .map(_.hex)} new spendingTxId=${spendingTxId.hex}"
-          )
-        }
+        // this spending tx may differ from the one we saw first, e.g. after
+        // a fee bump; the wallet logs a warning when it does
         val updated =
           txo.copyWithSpendingTxId(spendingTxId)
         Some(updated)

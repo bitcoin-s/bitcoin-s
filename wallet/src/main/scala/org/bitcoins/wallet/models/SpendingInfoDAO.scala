@@ -10,7 +10,6 @@ import org.bitcoins.core.wallet.utxo.*
 import org.bitcoins.crypto.DoubleSha256DigestBE
 import org.bitcoins.db.CRUDAutoInc
 import org.bitcoins.wallet.config.*
-import org.bitcoins.wallet.internal.TxoStateMachine
 import slick.ast.{TableExpansion, TableNode}
 
 import java.sql.{PreparedStatement, SQLException}

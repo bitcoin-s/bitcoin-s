@@ -1,14 +1,18 @@
-package org.bitcoins.wallet
+package org.bitcoins.core.wallet.utxo
 
-import org.bitcoins.core.api.wallet.db.SpendingInfoDb
-import org.bitcoins.core.protocol.script.EmptyScriptPubKey
-import org.bitcoins.core.wallet.utxo.TxoState
+import org.bitcoins.core.api.wallet.db.{SegwitV0SpendingInfo, SpendingInfoDb}
+import org.bitcoins.core.currency.Bitcoins
+import org.bitcoins.core.hd.{HDChainType, HDCoinType, SegWitHDPath}
+import org.bitcoins.core.number.UInt32
+import org.bitcoins.core.protocol.script.{P2WPKHWitnessSPKV0, P2WPKHWitnessV0}
+import org.bitcoins.core.protocol.transaction.{
+  TransactionOutPoint,
+  TransactionOutput
+}
 import org.bitcoins.core.wallet.utxo.TxoState.*
-import org.bitcoins.crypto.DoubleSha256DigestBE
-import org.bitcoins.testkit.wallet.WalletTestUtil.*
+import org.bitcoins.core.wallet.utxo.TxoStateMachine.TxoEvent
+import org.bitcoins.crypto.{DoubleSha256DigestBE, ECPublicKey}
 import org.bitcoins.testkitcore.util.BitcoinSUnitTest
-import org.bitcoins.wallet.internal.TxoStateMachine
-import org.bitcoins.wallet.internal.TxoStateMachine.TxoEvent
 
 import scala.util.{Failure, Success, Try}
 
@@ -28,8 +32,22 @@ class TxoStateMachineTest extends BitcoinSUnitTest {
   private val spentStates: Vector[TxoState] =
     Vector(BroadcastSpent, PendingConfirmationsSpent, ConfirmedSpent)
 
-  private val base =
-    sampleSegwitUTXO(EmptyScriptPubKey, state = ConfirmedReceived)
+  private val base: SpendingInfoDb = {
+    val key = ECPublicKey.freshPublicKey
+    SegwitV0SpendingInfo(
+      outPoint = TransactionOutPoint(DoubleSha256DigestBE.fromHex("cc" * 32),
+                                     UInt32.one),
+      output = TransactionOutput(Bitcoins.one, P2WPKHWitnessSPKV0(key)),
+      privKeyPath = SegWitHDPath(HDCoinType.Testnet,
+                                 accountIndex = 0,
+                                 HDChainType.External,
+                                 addressIndex = 0),
+      scriptWitness = P2WPKHWitnessV0(key),
+      state = ConfirmedReceived,
+      spendingTxIdOpt = None,
+      id = None
+    )
+  }
 
   /** A utxo in `state`. Spent states need a spending txid, so those always get
     * one; `withSpendingTx` gives one to the other states too, like the wallet

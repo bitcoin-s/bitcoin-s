@@ -7,8 +7,8 @@ import org.bitcoins.core.wallet.utxo.TxoState._
 import org.bitcoins.crypto.DoubleSha256DigestBE
 import org.bitcoins.testkit.wallet.WalletTestUtil._
 import org.bitcoins.testkitcore.util.BitcoinSUnitTest
-import org.bitcoins.wallet.internal.TxoStateMachine
-import org.bitcoins.wallet.internal.TxoStateMachine.TxoEvent
+import org.bitcoins.core.wallet.utxo.TxoStateMachine
+import org.bitcoins.core.wallet.utxo.TxoStateMachine.TxoEvent
 
 class UTXOHandlingTest extends BitcoinSUnitTest {
 

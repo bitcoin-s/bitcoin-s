@@ -23,7 +23,7 @@ import org.bitcoins.core.protocol.transaction.{
 }
 import org.bitcoins.core.util.{BlockHashWithConfs, TimeUtil}
 import org.bitcoins.core.wallet.fee.FeeUnit
-import org.bitcoins.core.wallet.utxo.AddressTag
+import org.bitcoins.core.wallet.utxo.{AddressTag, TxoState, TxoStateMachine}
 import org.bitcoins.crypto.DoubleSha256DigestBE
 import org.bitcoins.db.SafeDatabase
 import org.bitcoins.wallet.*
@@ -458,12 +458,14 @@ case class TransactionProcessing(
                                   blockHashWithConfs.map(_.blockHash))
         else DBIOAction.unit
       }
-      toBeUpdated = outputsBeingSpent.flatMap(
-        TxoStateMachine.transition(
-          _,
+      toBeUpdated = outputsBeingSpent.flatMap { out =>
+        val updatedOpt = TxoStateMachine.transition(
+          out,
           TxoStateMachine.TxoEvent.Spent(transaction.txIdBE),
           walletConfig.requiredConfirmations)
-      )
+        updatedOpt.foreach(logSpent(out, _))
+        updatedOpt
+      }
       m = Map(blockHashWithConfs -> toBeUpdated)
       processed <- utxoHandling.updateUtxoSpentConfirmedStates(m)
     } yield {
@@ -554,6 +556,24 @@ case class TransactionProcessing(
 
     action
 
+  }
+
+  private def logSpent(before: SpendingInfoDb, after: SpendingInfoDb): Unit = {
+    before.state match {
+      case TxoState.ConfirmedReceived | TxoState.PendingConfirmationsReceived |
+          TxoState.BroadcastReceived =>
+        logger.debug(
+          s"Marked utxo=${after.toHumanReadableString} as state=${after.state}"
+        )
+      case TxoState.BroadcastSpent
+          if before.spendingTxIdOpt != after.spendingTxIdOpt =>
+        logger.warn(
+          s"Updating the spendingTxId of a transaction that is already spent, " +
+            s"old state=${TxoState.BroadcastSpent} old spendingTxId=${before.spendingTxIdOpt
+                .map(_.hex)} new spendingTxId=${after.spendingTxIdOpt.map(_.hex).getOrElse("")}"
+        )
+      case _ => ()
+    }
   }
 
   /** Processes an incoming transaction that already exists in our wallet. If
