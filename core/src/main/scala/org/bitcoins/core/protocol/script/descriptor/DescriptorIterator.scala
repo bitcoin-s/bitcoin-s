@@ -88,6 +88,8 @@ case class DescriptorIterator(descriptor: String) {
   }
 
   def takeECKey(): ECKeyBytes = {
+    // charAt(0) on an empty string is undefined behavior on Scala.js
+    require(current.nonEmpty, "Cannot take an ECKey from an empty string")
     val isPrivKey =
       ECPrivateKeyUtil.privateKeyPrefixes.exists(_ == current.charAt(0))
     val (keyBytes, _) = current.span(_ != ')')
@@ -239,6 +241,7 @@ case class DescriptorIterator(descriptor: String) {
   }
 
   def takeTapscriptTreeExpression(): TapscriptTreeExpression = {
+    require(current.nonEmpty, "Cannot parse a tree from an empty string")
     val expression = if (current.charAt(0) == '{' && current.last == '}') {
       skip(1) // {
       val tree1 = takeTapscriptTreeExpression()
