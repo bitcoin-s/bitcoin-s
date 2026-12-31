@@ -21,8 +21,6 @@ const packages = [
     name: "bitcoin-s-cli-grpc",
     title: "gRPC CLI",
     text: "The command line client for the server's gRPC API.",
-    // first released after 1.9.12; drop this once a release includes it
-    unreleased: true,
   },
   {
     name: "bitcoin-s-oracle-server",

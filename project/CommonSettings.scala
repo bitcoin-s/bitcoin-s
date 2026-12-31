@@ -15,7 +15,7 @@ import scala.util.Properties
 
 object CommonSettings {
 
-  val previousStableVersion: String = "1.9.12"
+  val previousStableVersion: String = "1.10.0"
 
   private def isCI = {
     Properties
