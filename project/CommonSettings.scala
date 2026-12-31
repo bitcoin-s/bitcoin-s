@@ -574,7 +574,10 @@ object CommonSettings {
     if (Properties.isWin) {
       "windows"
     } else if (Properties.isMac) {
-      "mac"
+      // the zips bundle a jlink'd JRE for the build machine's architecture,
+      // so the intel and apple silicon builds need different names
+      if (System.getProperty("os.arch") == "aarch64") "mac-arm64"
+      else "mac-x86_64"
     } else if (Properties.isLinux) {
       "linux"
     } else {
