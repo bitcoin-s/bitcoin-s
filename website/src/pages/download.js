@@ -5,9 +5,21 @@ import CodeBlock from "@theme/CodeBlock";
 import useDocusaurusContext from "@docusaurus/useDocusaurusContext";
 import versions from "../../versions.json";
 
-const platforms = [
+// releases up to 1.10.0 shipped one mac zip, named "mac"; later releases
+// ship one per chip, see getSimpleOSName in project/CommonSettings.scala
+const isSingleMacZip = (version) => {
+  const [major, minor, patch] = version.split(".").map(Number);
+  return major * 1000000 + minor * 1000 + patch <= 1 * 1000000 + 10 * 1000 + 0;
+};
+
+const platformsFor = (version) => [
   ["linux", "Linux"],
-  ["mac", "macOS"],
+  ...(isSingleMacZip(version)
+    ? [["mac", "macOS"]]
+    : [
+        ["mac-arm64", "macOS (Apple Silicon)"],
+        ["mac-x86_64", "macOS (Intel)"],
+      ]),
   ["windows", "Windows"],
 ];
 
@@ -33,6 +45,7 @@ export default function Download() {
   const { siteConfig } = useDocusaurusContext();
   const { repoUrl } = siteConfig.customFields;
   const version = versions[0];
+  const platforms = platformsFor(version);
   const releaseUrl = `${repoUrl}/releases/tag/${version}`;
   const asset = (file) => `${repoUrl}/releases/download/${version}/${file}`;
 
