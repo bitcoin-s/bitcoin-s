@@ -338,6 +338,10 @@ sealed abstract class ScriptParser
     Try(parseLong(str)).isSuccess
 
   private def parseLong(str: String) = {
+    // strings shorter than 2 characters have never parsed as a long here: on
+    // the JVM substring(0, 2) threw. Keep that, but without the out of bounds
+    // read, which is undefined behavior on Scala.js
+    require(str.length >= 2, s"Cannot parse a long from str=$str")
     if (str.substring(0, 2) == "0x") {
       val strRemoveHex = str.substring(2, str.length)
       ScriptNumberUtil.toLong(strRemoveHex)

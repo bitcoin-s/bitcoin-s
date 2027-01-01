@@ -231,8 +231,9 @@ object InputInfo {
       info: InputInfo,
       forP2WSH: Boolean): ScriptSigLenAndStackHeight = {
     val boolSize = if (forP2WSH) 2 else 1
-    val dummyLowRHashType =
-      ECDigitalSignature.dummyLowR.appendHashType(HashType.sigHashAll)
+    val dummySigHashType =
+      ECDigitalSignature.dummyForCryptoContext.appendHashType(
+        HashType.sigHashAll)
     info match {
       case _: SegwitV0NativeInputInfo | _: UnassignedSegwitNativeInputInfo |
           _: TaprootKeyPathInputInfo =>
@@ -254,24 +255,24 @@ object InputInfo {
         ScriptSigLenAndStackHeight(boolSize, 1)
       case _: P2PKInputInfo =>
         ScriptSigLenAndStackHeight(
-          P2PKScriptSignature(dummyLowRHashType).asmBytes.length.toInt,
+          P2PKScriptSignature(dummySigHashType).asmBytes.length.toInt,
           1)
       case _: P2PKHInputInfo =>
         ScriptSigLenAndStackHeight(
-          P2PKHScriptSignature(dummyLowRHashType,
+          P2PKHScriptSignature(dummySigHashType,
                                ECPublicKey.dummy).asmBytes.length.toInt,
           2)
       case info: P2PKWithTimeoutInputInfo =>
         ScriptSigLenAndStackHeight(P2PKWithTimeoutScriptSignature(
                                      info.isBeforeTimeout,
-                                     dummyLowRHashType
+                                     dummySigHashType
                                    ).asmBytes.length.toInt,
                                    2)
       case info: MultiSignatureInputInfo =>
         ScriptSigLenAndStackHeight(
           MultiSignatureScriptSignature(
             Vector.fill(info.requiredSigs)(
-              dummyLowRHashType)).asmBytes.length.toInt,
+              dummySigHashType)).asmBytes.length.toInt,
           1 + info.requiredSigs
         )
       case info: ConditionalInputInfo =>
@@ -288,7 +289,11 @@ object InputInfo {
   def maxWitnessLen(info: InputInfo): Int = {
     info match {
       case _: RawInputInfo | _: P2SHNonSegwitInputInfo => 0
-      case _: P2WPKHV0InputInfo                        => 107
+      case _: P2WPKHV0InputInfo                        =>
+        // 107 bytes with a low R signature, 108 with a high R
+        P2WPKHWitnessV0(ECPublicKey.dummy,
+                        ECDigitalSignature.dummyForCryptoContext.appendHashType(
+                          HashType.sigHashAll)).byteSize.toInt
       case info: P2WSHV0InputInfo =>
         val ScriptSigLenAndStackHeight(scriptSigLen, stackHeight) =
           maxScriptSigLenAndStackHeight(info.nestedInputInfo, forP2WSH = true)
