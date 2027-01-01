@@ -332,7 +332,7 @@ object Deps {
           .withJavadoc())
 
     val scalaJsStubs =
-      "org.scala-js" %% "scalajs-stubs" % V.scalaJsStubsV % "provided"
+      "org.scala-js" % "scalajs-stubs_2.13" % V.scalaJsStubsV % "provided"
 
     val scalaJsTime =
       Def.setting(
@@ -347,9 +347,9 @@ object Deps {
           .withJavadoc())
 
     val scalaTestPlus = Def.setting(
+      // no javadoc jar is published for the scala 3 artifact
       ("org.scalatestplus" %%% "scalacheck-1-19" % V.scalaTestPlus)
-        .withSources()
-        .withJavadoc())
+        .withSources())
 
     // GitHub: https://github.com/testcontainers/testcontainers-java
     val testcontainersCore =
