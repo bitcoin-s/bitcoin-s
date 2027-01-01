@@ -1,12 +1,14 @@
 package org.bitcoins.wallet
 
+import org.bitcoins.core.api.wallet.db.SpendingInfoDb
 import org.bitcoins.core.protocol.script.EmptyScriptPubKey
 import org.bitcoins.core.wallet.utxo.TxoState
 import org.bitcoins.core.wallet.utxo.TxoState._
 import org.bitcoins.crypto.DoubleSha256DigestBE
 import org.bitcoins.testkit.wallet.WalletTestUtil._
 import org.bitcoins.testkitcore.util.BitcoinSUnitTest
-import org.bitcoins.wallet.internal.UtxoHandling
+import org.bitcoins.core.wallet.utxo.TxoStateMachine
+import org.bitcoins.core.wallet.utxo.TxoStateMachine.TxoEvent
 
 class UTXOHandlingTest extends BitcoinSUnitTest {
 
@@ -17,6 +19,26 @@ class UTXOHandlingTest extends BitcoinSUnitTest {
     state = TxoState.Reserved
   ) // state doesn't matter here
   val requiredConfs = 6
+
+  private def updateReceivedTxoWithConfs(
+      txo: SpendingInfoDb,
+      confs: Int,
+      requiredConfirmations: Int): SpendingInfoDb =
+    TxoStateMachine
+      .transition(txo,
+                  TxoEvent.ReceiveConfirmations(confs),
+                  requiredConfirmations)
+      .get
+
+  private def updateSpentTxoWithConfs(
+      txo: SpendingInfoDb,
+      confs: Int,
+      requiredConfirmations: Int): SpendingInfoDb =
+    TxoStateMachine
+      .transition(txo,
+                  TxoEvent.SpendConfirmations(confs),
+                  requiredConfirmations)
+      .get
   val reserved = utxo.copyWithState(Reserved)
 
   val immatureCoinbase = utxo.copyWithState(ImmatureCoinbase)
@@ -29,7 +51,7 @@ class UTXOHandlingTest extends BitcoinSUnitTest {
   it must "correct update receive txo state based on confirmations" in {
     // it must stay reserved if we are receiving confirmations
     assert(
-      UtxoHandling.updateReceivedTxoWithConfs(
+      updateReceivedTxoWithConfs(
         reserved,
         1,
         requiredConfs
@@ -38,14 +60,14 @@ class UTXOHandlingTest extends BitcoinSUnitTest {
 
     // it must stay immature coinbase if we don't have > 101 confirmations
     assert(
-      UtxoHandling.updateReceivedTxoWithConfs(
+      updateReceivedTxoWithConfs(
         immatureCoinbase,
         10,
         requiredConfs
       ) == immatureCoinbase
     )
     assert(
-      UtxoHandling.updateReceivedTxoWithConfs(
+      updateReceivedTxoWithConfs(
         immatureCoinbase,
         101,
         requiredConfs
@@ -54,7 +76,7 @@ class UTXOHandlingTest extends BitcoinSUnitTest {
 
     // we must stay pending confirmations received with only 1 confirmation
     assert(
-      UtxoHandling.updateReceivedTxoWithConfs(
+      updateReceivedTxoWithConfs(
         pendingConfReceived,
         1,
         requiredConfs
@@ -63,14 +85,15 @@ class UTXOHandlingTest extends BitcoinSUnitTest {
 
     // must be able to go back to broadcast received if we don't have confirmations (re-org scenario)
     assert(
-      UtxoHandling
-        .updateReceivedTxoWithConfs(pendingConfReceived, 0, requiredConfs)
-        .state == TxoState.BroadcastReceived
+      updateReceivedTxoWithConfs(
+        pendingConfReceived,
+        0,
+        requiredConfs).state == TxoState.BroadcastReceived
     )
 
     // transition from TxoState.ConfirmedReceived -> TxoState.PendingConfirmationsReceived (reorg scenario)
     assert(
-      UtxoHandling.updateReceivedTxoWithConfs(
+      updateReceivedTxoWithConfs(
         confReceived,
         1,
         requiredConfs
@@ -80,7 +103,7 @@ class UTXOHandlingTest extends BitcoinSUnitTest {
 
     // it must stay TxoState.ConfirmedReceived if we keep receiving confirmations
     assert(
-      UtxoHandling.updateReceivedTxoWithConfs(
+      updateReceivedTxoWithConfs(
         confReceived,
         requiredConfs,
         requiredConfs
@@ -91,7 +114,7 @@ class UTXOHandlingTest extends BitcoinSUnitTest {
     val broadcastReceived = utxo
       .copyWithState(TxoState.BroadcastReceived)
     assert(
-      UtxoHandling.updateReceivedTxoWithConfs(
+      updateReceivedTxoWithConfs(
         broadcastReceived,
         0,
         requiredConfs
@@ -115,22 +138,23 @@ class UTXOHandlingTest extends BitcoinSUnitTest {
 
     // it must transition from reserved to broadcast spent
     assert(
-      UtxoHandling
-        .updateSpentTxoWithConfs(withSpendingTxId, 0, requiredConfs)
-        .state == TxoState.BroadcastSpent
+      updateSpentTxoWithConfs(withSpendingTxId,
+                              0,
+                              requiredConfs).state == TxoState.BroadcastSpent
     )
 
     // it must transition from reserved to spent
     assert(
-      UtxoHandling
-        .updateSpentTxoWithConfs(withSpendingTxId, 1, requiredConfs)
-        .state == TxoState.PendingConfirmationsSpent
+      updateSpentTxoWithConfs(
+        withSpendingTxId,
+        1,
+        requiredConfs).state == TxoState.PendingConfirmationsSpent
     )
 
     // cannot spend an immature coinbase output
     assertThrows[RuntimeException] {
       // cannot have utxo spent from coinbase before 101 blocks
-      UtxoHandling.updateSpentTxoWithConfs(immatureCoinbase, 100, requiredConfs)
+      updateSpentTxoWithConfs(immatureCoinbase, 100, requiredConfs)
     }
 
     val pendingConfReceivedWithTxId = pendingConfReceived
@@ -141,7 +165,7 @@ class UTXOHandlingTest extends BitcoinSUnitTest {
       .copyWithState(TxoState.ConfirmedSpent)
 
     val updated =
-      UtxoHandling.updateSpentTxoWithConfs(
+      updateSpentTxoWithConfs(
         pendingConfReceivedWithTxId,
         requiredConfs,
         requiredConfs
@@ -151,7 +175,7 @@ class UTXOHandlingTest extends BitcoinSUnitTest {
 
     // must stay at pending confirmations spent with only 1 confirmation
     assert(
-      UtxoHandling.updateSpentTxoWithConfs(
+      updateSpentTxoWithConfs(
         pendingConfSpent,
         1,
         requiredConfs
@@ -160,7 +184,7 @@ class UTXOHandlingTest extends BitcoinSUnitTest {
 
     // must transition from PendingConfirmationsSpent -> ConfirmedSpent
     assert(
-      UtxoHandling.updateSpentTxoWithConfs(
+      updateSpentTxoWithConfs(
         pendingConfSpent,
         requiredConfs,
         requiredConfs
@@ -169,7 +193,7 @@ class UTXOHandlingTest extends BitcoinSUnitTest {
 
     // transition form TxoState.ConfirmedSpent -> TxoState.PendingConfirmationSpent (reorg scenario)
     assert(
-      UtxoHandling.updateSpentTxoWithConfs(
+      updateSpentTxoWithConfs(
         confSpent,
         1,
         requiredConfs
@@ -178,7 +202,7 @@ class UTXOHandlingTest extends BitcoinSUnitTest {
 
     // stay confirmed if we are already confirmed
     assert(
-      UtxoHandling.updateSpentTxoWithConfs(
+      updateSpentTxoWithConfs(
         confSpent,
         requiredConfs,
         requiredConfs
@@ -190,7 +214,7 @@ class UTXOHandlingTest extends BitcoinSUnitTest {
 
     // TxoState.ConfirmedReceived -> TxoState.ConfirmedSpent
     assert(
-      UtxoHandling.updateSpentTxoWithConfs(
+      updateSpentTxoWithConfs(
         expectedConfReceivedWithTxid,
         requiredConfs,
         requiredConfs
@@ -202,7 +226,7 @@ class UTXOHandlingTest extends BitcoinSUnitTest {
       .copyWithSpendingTxId(DoubleSha256DigestBE.empty)
       .copyWithState(TxoState.BroadcastSpent)
     assert(
-      UtxoHandling.updateSpentTxoWithConfs(
+      updateSpentTxoWithConfs(
         broadcastSpent,
         0,
         requiredConfs

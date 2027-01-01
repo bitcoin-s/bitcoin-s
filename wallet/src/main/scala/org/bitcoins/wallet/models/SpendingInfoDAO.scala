@@ -701,8 +701,8 @@ case class SpendingInfoDAO()(implicit
     table
       .filter(_.outPoint.inSet(outPoints))
       .filter(
-        _.state.inSet(TxoState.receivedStates)
-      ) // must be available to reserve
+        _.state.inSet(TxoStateMachine.reservableStates)
+      ) // must be available to reserve, checked here so it is atomic
       .map(_.state)
       .update(TxoState.Reserved)
       .flatMap { count =>
